@@ -358,7 +358,7 @@ function vidH(e){const u=vidOf(e);if(!u)return'<div class="vid none">▶ Video d
  const em=embedOf(u);return em?`<div class="vid"><iframe src="${esc(em)}" title="Video: ${esc(nice(e.n))}" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`:`<a class="vlink" href="${esc(u)}" target="_blank" rel="noopener">▶ Ver video del ejercicio</a>`}
 
 /* ===== Devolver a la planilla: kg, reps y RIR que carga el alumno (Apps Script de Alejandro) ===== */
-const SHEET_URL='';/* URL de la aplicación web de Apps Script (termina en /exec) */
+const SHEET_URL='https://script.google.com/macros/s/AKfycbyZDBZ3mqSBC4S0WNFH-nw95dSTFboAVknosCEL0Wv86fSINnOnS2OmamPu0DpOmJK4/exec';/* URL de la aplicación web de Apps Script (termina en /exec) */
 const TODAY_DM=()=>{const d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')};
 function toSheet(e,w,sets){const a=me();if(!SHEET_URL||!a||!a.sync||!S.tok)return;const ch=[];
  sets.forEach((x,k)=>{const p=(w.s||[])[k];if(!p)return;
