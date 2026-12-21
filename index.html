@@ -208,8 +208,11 @@ function curWeek(a){const n=a.micros.length;if(!n)return 0;
 const fmtN=v=>String(v||'').replace('.',',');
 const rx=s=>(s.kg?fmtN(s.kg)+' kg × ':'')+fmtN(s.r||'—')+(s.p?' ('+s.p+')':'');
 function rirTxt(ss){const r=ss.map(s=>s.rir).filter(Boolean);if(!r.length)return'';return'RIR '+([...new Set(r)].length===1?r[0]:r.join(' · '))}
-function presc(w){const ss=(w&&w.s)||[];if(!ss.length)return w&&w.nota?w.nota:'Según indicación';const same=ss.every(s=>rx(s)===rx(ss[0]));
- return(same?ss.length+' × '+rx(ss[0]):ss.map(rx).join(' · '))+(rirTxt(ss)?' · '+rirTxt(ss):'')}
+const hasRaw=s=>s.rt!=null||s.kt!=null||s.it!=null;
+const sx=s=>hasRaw(s)?[s.kt,s.rt,s.it?'RIR '+s.it:''].filter(Boolean).join(' · '):rx(s)+(s.rir?' · RIR '+s.rir:'');
+function presc(w){const ss=(w&&w.s)||[];if(!ss.length)return w&&w.nota?w.nota:'Según indicación';
+ if(!ss.some(hasRaw)){const same=ss.every(s=>rx(s)===rx(ss[0]));return(same?ss.length+' × '+rx(ss[0]):ss.map(rx).join(' · '))+(rirTxt(ss)?' · '+rirTxt(ss):'')}
+ const same=ss.every(s=>sx(s)===sx(ss[0]));return same?ss.length+' × '+sx(ss[0]):ss.map(sx).join('  |  ')}
 
 const lines=`<svg viewBox="0 0 300 120" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><g fill="#2b2f2b"><rect x="20" y="70" width="26" height="50"/><rect x="56" y="55" width="26" height="65"/><rect x="92" y="40" width="26" height="80"/></g><g stroke="#6a6f6a" stroke-dasharray="4 4" fill="none"><path d="M0 90H300M150 0V120M220 0V120"/></g><path d="M0 118C80 110 150 80 200 50S270 10 290 4" stroke="#5c9a4f" stroke-width="5" fill="none"/><path d="M282 0L298 2L292 16Z" fill="#5c9a4f"/><g fill="#5c9a4f"><rect x="232" y="54" width="6" height="18"/><rect x="246" y="44" width="6" height="22"/><rect x="260" y="36" width="6" height="16"/></g><rect x="274" y="40" width="6" height="18" fill="#bdbdbd"/></svg>`;
 const ICON={ent:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>',plan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V12M10 20V8M16 20V5M22 20H2"/><path d="M3 9l6-4 5 3 7-5"/></svg>',hist:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'};
@@ -235,7 +238,7 @@ function viewLogin(){
   bt.disabled=false;bt.textContent='Entrar';
   if(!a){er.textContent='El código no coincide con el alumno elegido';return}
   if(S.user!==a.id){S.wk=null;S.day=0}
-  S.user=a.id;S.at=a;S.lastName=nm;S.tab='ent';if(S.wk==null)S.wk=curWeek(a);save();render()});
+  S.user=a.id;S.at=a;S.lastName=nm;S.tok=await tokOf(c);S.tab='ent';if(S.wk==null)S.wk=curWeek(a);save();render()});
  fetch('datos.json',{cache:'no-store'}).then(r=>r.json()).then(D=>{const sel=document.getElementById('ln');if(!sel)return;
   const ns=[...new Set(D.items.map(i=>i.n).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'es'));
   sel.innerHTML='<option value="">Elegí tu apellido y nombre</option>'+ns.map(n=>`<option${n===S.lastName?' selected':''}>${esc(n)}</option>`).join('')}).catch(()=>{const sel=document.getElementById('ln');if(sel)sel.innerHTML='<option value="">No se pudo cargar la lista</option>'});
@@ -245,7 +248,7 @@ function viewLogin(){
 function shell(inner,hello){
  root.innerHTML=`<div class="app"><header><div class="top"><img src="marca.jpg" alt="PF ALBO Entrenamiento"><button class="out" id="out">Salir</button></div><div class="hello">${lines}${hello}</div></header><main>${inner}</main></div>
  <nav><div>${TABS.map(([k,l])=>`<button data-tab="${k}" aria-current="${S.tab===k}">${ICON[k]}${l}</button>`).join('')}</div></nav>`;
- document.getElementById('out').onclick=()=>{S.user=null;S.at=null;save();render()};
+ document.getElementById('out').onclick=()=>{S.user=null;S.at=null;S.tok=null;save();render()};
  root.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;save();render();scrollTo(0,0)});
 }
 const weekLbl=(a,i)=>'Semana '+(i+1);
@@ -353,11 +356,24 @@ function embedOf(u){let m;
  return''}
 function vidH(e){const u=vidOf(e);if(!u)return'<div class="vid none">▶ Video del ejercicio: próximamente</div>';
  const em=embedOf(u);return em?`<div class="vid"><iframe src="${esc(em)}" title="Video: ${esc(nice(e.n))}" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`:`<a class="vlink" href="${esc(u)}" target="_blank" rel="noopener">▶ Ver video del ejercicio</a>`}
+
+/* ===== Devolver a la planilla: kg, reps y RIR que carga el alumno (Apps Script de Alejandro) ===== */
+const SHEET_URL='';/* URL de la aplicación web de Apps Script (termina en /exec) */
+const TODAY_DM=()=>{const d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')};
+function toSheet(e,w,sets){const a=me();if(!SHEET_URL||!a||!a.sync||!S.tok)return;const ch=[];
+ sets.forEach((x,k)=>{const p=(w.s||[])[k];if(!p)return;
+  if(x.kg&&p.ck)ch.push({c:p.ck,v:x.kg,t:'kg'});if(x.r&&p.cr)ch.push({c:p.cr,v:x.r,t:'r'});if(x.rir!==''&&x.rir!=null&&p.ci)ch.push({c:p.ci,v:x.rir,t:'rir'})});
+ if(!ch.length)return;S.pend=(S.pend||[]).concat([{a:a.n,tok:S.tok,f:TODAY_DM(),ej:e.n,ch}]);save();flushSheet()}
+let flushing=false;
+async function flushSheet(){if(!SHEET_URL||flushing||!(S.pend||[]).length)return;flushing=true;
+ try{while(S.pend.length){const p=S.pend[0];await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)});S.pend.shift();save()}}catch(x){}finally{flushing=false}}
+window.addEventListener('online',flushSheet);
+async function tokOf(code){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pfalbo-sheet:'+code));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,32)}
 function openEx(i){
  const a=me(),d=a.dias[S.day],e=d.ex[i],w=e.w[S.wk]||{},saved=regOf(i);
  let sets=saved?saved.sets.map(s=>({...s})):((w.s||[]).length?w.s.map(s=>({kg:String(s.kg||'').replace(',','.'),r:String(s.r||'').match(/^\d+/)?.[0]||'',rir:String(s.rir||'').match(/^\d+/)?.[0]||''})):[{kg:'',r:'',rir:''}]);
  const m=document.createElement('div');m.className='sheet';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label',nice(e.n));
- const draw=msg=>{m.innerHTML=`<div class="box"><div class="hd"><div><h2 style="font-size:22px">${esc(e.b+e.l)} · ${esc(nice(e.n))}</h2><div class="plan">Plan: ${esc(presc(w))}</div>${e.nota?`<div class="plan"><i>${esc(e.nota)}</i></div>`:''}</div><button class="x" data-a="close" aria-label="Cerrar">×</button></div>
+ const draw=msg=>{m.innerHTML=`<div class="box"><div class="hd"><div><h2 style="font-size:22px">${esc(e.b+e.l)} · ${esc(nice(e.n))}</h2><div class="plan">Plan: ${(w.s||[]).length?(w.s||[]).map((q,k)=>`<span style="display:block">Serie ${k+1}: ${esc(sx(q))}</span>`).join(''):esc(presc(w))}</div>${(w.s||[]).some(q=>[q.kt,q.rt,q.it].includes('?'))?'<div class="plan"><b>Donde dice ? lo completás vos.</b></div>':''}${e.nota?`<div class="plan"><i>${esc(e.nota)}</i></div>`:''}</div><button class="x" data-a="close" aria-label="Cerrar">×</button></div>
  ${vidH(e)}<div class="sets"><span class="h">SERIE</span><span class="h">KG</span><span class="h">REPS</span><span class="h">RIR</span><span></span>
  ${sets.map((s,k)=>`<span class="sn">${k+1}</span><input inputmode="decimal" data-k="${k}" data-f="kg" value="${esc(s.kg)}" placeholder="—" aria-label="Kilos serie ${k+1}"><input inputmode="numeric" data-k="${k}" data-f="r" value="${esc(s.r)}" class="${s.r===''?'empty':''}" aria-label="Repeticiones serie ${k+1}"><input inputmode="numeric" data-k="${k}" data-f="rir" value="${esc(s.rir)}" aria-label="RIR serie ${k+1}"><button class="del" data-a="del" data-k="${k}" aria-label="Borrar serie ${k+1}">×</button>`).join('')}</div>
  <p class="note" style="text-align:left">Sin peso o por tiempo: dejá KG vacío. RIR = repeticiones que te quedaron en reserva.</p>
@@ -370,7 +386,7 @@ function openEx(i){
   if(b.dataset.a==='close')return close();
   if(b.dataset.a==='add'){sets.push({...(sets[sets.length-1]||{kg:'',r:'',rir:''})});return draw(msg)}
   if(b.dataset.a==='del'){sets.splice(+b.dataset.k,1);return draw(msg)}
-  if(b.dataset.a==='save'){const k=rk(S.day,S.wk);S.reg[k]=S.reg[k]||{};S.reg[k][i]={sets:sets.filter(s=>s.kg||s.r||s.rir),msg:msg.trim()};save();close();render();toast(exOk(i)?'Ejercicio cargado ✓':'Guardado, faltan repeticiones')}});
+  if(b.dataset.a==='save'){toSheet(e,w,sets);const k=rk(S.day,S.wk);S.reg[k]=S.reg[k]||{};S.reg[k][i]={sets:sets.filter(s=>s.kg||s.r||s.rir),msg:msg.trim()};save();close();render();toast(exOk(i)?'Ejercicio cargado ✓':'Guardado, faltan repeticiones')}});
  document.addEventListener('keydown',ek);draw(saved?saved.msg||'':'');document.body.appendChild(m);m.querySelector('.x').focus();
 }
 function tick(){const c=document.getElementById('clk');if(!c||!S.start)return;const s=Math.floor((Date.now()-S.start)/1000);c.textContent=`${s>=3600?Math.floor(s/3600)+':':''}${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
@@ -384,7 +400,7 @@ function viewPlan(){
  <div class="card"><h2 style="font-size:24px;margin-bottom:4px">Cómo progresa tu ${esc(d.d.toLowerCase())}</h2><p class="mute" style="margin:0 0 10px">Cada columna es una semana. Resaltada, la actual.</p>
  <div class="chips" style="margin-bottom:10px">${a.micros.map((m,i)=>`<span class="tbadge t-${esc(m.tipo)}">S${i+1} ${esc(m.tipo)}</span>`).join('')}</div>
  <div class="scroll"><table class="ptab"><thead><tr><th>Ejercicio</th>${a.micros.map((m,i)=>`<th>S${i+1}</th>`).join('')}</tr></thead><tbody>
- ${d.ex.map(e=>`<tr><td><b>${esc(e.b+e.l)} ${esc(nice(e.n))}</b></td>${a.micros.map((m,i)=>{const w=e.w[i]||{};return`<td class="${i===cw?'cur':''}">${(w.s||[]).length?w.s.map(s=>esc((s.kg?fmtN(s.kg)+'×':'')+fmtN(s.r))).join('<br>'):esc(w.nota||'—')}</td>`}).join('')}</tr>`).join('')}
+ ${d.ex.map(e=>`<tr><td><b>${esc(e.b+e.l)} ${esc(nice(e.n))}</b></td>${a.micros.map((m,i)=>{const w=e.w[i]||{};return`<td class="${i===cw?'cur':''}">${(w.s||[]).length?w.s.map(s=>esc(sx(s))).join('<br>'):esc(w.nota||'—')}</td>`}).join('')}</tr>`).join('')}
  </tbody></table></div></div>
  <div class="card"><h3 style="font-size:20px">Las semanas del mesociclo</h3><p class="mute" style="margin:6px 0 0"><b>Ajuste</b>: volvés a tomar la técnica y las cargas. <b>Carga</b>: subimos el volumen. <b>Impacto</b>: la semana más exigente. <b>Descarga</b>: bajamos para que el cuerpo asimile.</p></div>`;
  shell(inner,hello);
@@ -447,7 +463,8 @@ function viewHist(){
 let vidP=null;
 function render(){if(!vidP)vidP=loadVid().then(()=>{if(S.at)render()});
  if(!S.user)return viewLogin();
- const a=me();if(!a||a.id!==S.user){S.user=null;S.at=null;save();return viewLogin()}
+ const a=me();if(!a||a.id!==S.user||!S.tok){S.user=null;S.at=null;save();return viewLogin()}
+ flushSheet();
  ({ent:viewEnt,plan:viewPlan,eval:viewEval,hist:viewHist}[S.tab]||viewEnt)();
 }
 render();
