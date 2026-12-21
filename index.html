@@ -56,6 +56,16 @@ nav button[aria-current=true]{color:var(--g2)}
 .days button[aria-pressed=true]{background:#141814;border-color:#141814;color:#fff}
 .days button .ok{position:absolute;top:3px;right:6px;font-size:12px;color:var(--g2)}
 .days button[aria-pressed=true] .ok{color:#8fd07c}
+.wsel{width:100%;font:inherit;font-size:16px;font-weight:600;padding:13px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:inherit;margin-bottom:12px}
+.dcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:8px;margin-bottom:14px}
+.dcards button{font:inherit;color:inherit;border:1.5px solid var(--tc,#ccc);background:color-mix(in srgb,var(--tc,#ccc) 9%,#fff);border-radius:14px;padding:10px 6px;text-align:center;line-height:1.25;position:relative;cursor:pointer}
+.dcards button b{display:block;font-size:17px;font-weight:700}
+.dcards button span{display:block;font-size:13.5px;font-weight:600;margin-top:2px}
+.dcards button small{display:block;font-size:12.5px;color:var(--mute);text-transform:capitalize;margin-top:2px}
+.dcards button[aria-pressed=true]{border:3px solid #141814;padding:8.5px 4.5px;background:#fff}
+.dcards button[aria-pressed=true] b{text-decoration:underline;text-underline-offset:4px}
+.dcards button .ok{position:absolute;top:4px;right:7px;font-size:13px;color:var(--g2,#3f7a3a);font-weight:800}
+.dcards button:disabled,.wsel:disabled{opacity:.6}
 .t-ajuste{--tc:#3f9a4a}.t-carga{--tc:#e0a800}.t-impacto{--tc:#d0392e}.t-descarga{--tc:#3c8fd6}
 .tbadge{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px;border-radius:999px;padding:3px 11px;background:color-mix(in srgb,var(--tc) 16%,transparent);color:var(--ink);text-transform:capitalize}
 .tbadge::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--tc)}
@@ -196,7 +206,14 @@ function shell(inner,hello){
  root.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;save();render();scrollTo(0,0)});
 }
 const weekLbl=(a,i)=>'Semana '+(i+1);
-function weeksH(a,busy){return`<div class="weeks" role="group" aria-label="Semana del mesociclo">${a.micros.map((m,i)=>`<button class="t-${esc(m.tipo)}" data-wk="${i}" aria-pressed="${S.wk===i}"${busy?' disabled':''}><b><i></i>${weekLbl(a,i)}${i===curWeek(a)?' · actual':''}</b><small>${esc(m.tipo||'')}</small></button>`).join('')}</div>`}
+const dm=d=>String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
+function weekStart(a,i){let b=null;
+ if(a.inicio){b=new Date(a.inicio+'T00:00');b.setDate(b.getDate()-((b.getDay()+6)%7)+7*i);return b}
+ a.dias.forEach(d=>d.ex.forEach(e=>{const w=e.w[i];if(w&&w.f){const x=new Date(w.f+'T00:00');if(!b||x<b)b=x}}));
+ if(b)b.setDate(b.getDate()-((b.getDay()+6)%7));return b}
+function weekRange(a,i){const b=weekStart(a,i);if(!b)return'';const e=new Date(b);e.setDate(e.getDate()+6);return'del '+dm(b)+' al '+dm(e)}
+const capT=t=>t?t[0].toUpperCase()+t.slice(1):'';
+function weeksH(a,busy){const cw=curWeek(a);return`<select class="wsel" id="wsel" aria-label="Semana del mesociclo"${busy?' disabled':''}>${a.micros.map((m,i)=>{const r=weekRange(a,i);return`<option value="${i}"${S.wk===i?' selected':''}>${r?'Semana '+r:weekLbl(a,i)} · ${esc(capT(m.tipo||''))}${i===cw?' (actual)':''}</option>`}).join('')}</select>`}
 const rk=(d,w)=>S.user+'|'+w+'|'+d;
 const doneDay=(d,w)=>S.log.some(l=>l.u===S.user&&l.wk===w&&l.day===d);
 
@@ -214,7 +231,7 @@ function viewEnt(){
  const a=me(),wk=Math.min(S.wk??curWeek(a),a.micros.length-1);S.wk=wk;
  const d=a.dias[S.day]||a.dias[0],tipo=(a.micros[wk]||{}).tipo||'',busy=S.start||S.stage;
  const ex=d.ex,nOk=ex.filter((_,i)=>exOk(i)).length;
- const hello=`<p>${esc(a.n)} · ${esc(nice(a.meso))}</p><h1>${esc(d.d)} · ${weekLbl(a,wk)}</h1>`;
+ const wr=weekRange(a,wk);const hello=`<p>${esc(a.n)} · ${weekLbl(a,wk)}${wr?' · '+wr:''}</p><h1>${esc(d.d)} · ${esc(tipo||weekLbl(a,wk))}</h1>`;
  let top='';
  if(S.stage==='well'&&!draft)draft={sueno:0,cal:0,ene:0,dol:0,est:0,ani:0,zonas:[],com:''};
  if(S.stage==='well'){
@@ -245,7 +262,7 @@ function viewEnt(){
   if(e.b!==lastB){lastB=e.b;h+=`<div class="bh">Bloque ${esc(e.b||'')}</div>`}
   const st=r&&r.sets.length?(ok?`<div class="reg ok">✓ ${r.sets.map(s=>(s.kg?fmtN(s.kg)+'×':'')+s.r).join(' · ')}${r.msg?' · con mensaje':''}</div>`:'<div class="reg">Faltan datos en alguna serie</div>'):'<div class="reg">Tocá para cargar tus series</div>';
   return h+`<div class="ex${ok?' done':''}"><b class="lt${e.l?'':' p'}">${esc(e.b||'')}${esc(e.l||'+')}</b><button class="open" data-ex="${i}"><div class="n">${esc(nice(e.n))}${vidOf(e)?'<span class="pv">▶ video</span>':''}</div><div class="d">${esc(presc(w))}</div>${e.nota?`<div class="nt">${esc(e.nota)}</div>`:''}${w.nota&&w.s?`<div class="nt">${esc(w.nota)}</div>`:''}${st}</button><span class="chk" aria-hidden="true">✓</span></div>`}).join('');
- const inner=`${weeksH(a,busy)}<div class="days" role="group" aria-label="Día">${a.dias.map((x,i)=>`<button data-day="${i}" aria-pressed="${S.day===i}"${busy?' disabled':''}>${esc(x.d)}${doneDay(i,wk)?'<span class="ok">✓</span>':''}</button>`).join('')}</div>
+ const inner=`${weeksH(a,busy)}<div class="dcards" role="group" aria-label="Día">${a.dias.map((x,i)=>`<button class="t-${esc(tipo)}" data-day="${i}" aria-pressed="${S.day===i}"${busy?' disabled':''}><b>${esc(x.d)}</b><span>${weekLbl(a,wk)}</span><small>${esc(tipo)}</small>${doneDay(i,wk)?'<span class="ok">✓</span>':''}</button>`).join('')}</div>
  ${busy?'<p class="note" style="margin:-4px 0 10px">Terminá la sesión en curso para cambiar de semana o de día.</p>':''}${top}${ecH}
  <div class="card"><div class="row"><span class="tbadge t-${esc(tipo)}">${esc(tipo||'semana')}</span><span class="mute">${nOk}/${ex.length} cargados</span></div>
  <div class="hint">Los ejercicios de cada bloque van seguidos (A, B, C) y después descansás <b>2'30" a 3'</b>. Tocá cada uno y anotá kilos, repeticiones y RIR de cada serie.</div>${exH}</div>
@@ -253,6 +270,7 @@ function viewEnt(){
  shell(inner,hello);
  const $=id=>document.getElementById(id);
  root.querySelectorAll('[data-wk]').forEach(b=>b.onclick=()=>{S.wk=+b.dataset.wk;save();render()});
+ {const ws=document.getElementById('wsel');if(ws)ws.onchange=()=>{S.wk=+ws.value;save();render()}}
  root.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{S.day=+b.dataset.day;save();render()});
  root.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>openEx(+b.dataset.ex));
  if($('go'))$('go').onclick=()=>{draft={sueno:0,cal:0,ene:0,dol:0,est:0,ani:0,zonas:[],com:''};S.stage='well';render()};
