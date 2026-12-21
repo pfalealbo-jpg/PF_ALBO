@@ -218,23 +218,27 @@ const TABS=[['ent','Entreno'],['plan','Mi plan'],['eval','Evaluación'],['hist',
 
 /* ===== Ingreso: cada plan viaja cifrado y solo se abre con el código del alumno ===== */
 const b64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
-async function abrir(code){const r=await fetch('datos.json',{cache:'no-store'});const D=await r.json();const enc=new TextEncoder().encode(code);
+async function abrir(code,nm){const r=await fetch('datos.json',{cache:'no-store'});const D=await r.json();if(nm)D.items=D.items.filter(i=>i.n===nm);const enc=new TextEncoder().encode(code);
  const base=await crypto.subtle.importKey('raw',enc,'PBKDF2',false,['deriveKey']);
  for(const it of D.items){const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(it.s),iterations:D.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
   try{const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(it.iv)},key,b64(it.ct));return JSON.parse(new TextDecoder().decode(pt))}catch(e){}}
  return null}
 function viewLogin(){
  root.innerHTML=`<div class="login"><img src="logo.jpg" alt="PF ALBO Entrenamiento"><h1>Tu entrenamiento, semana a semana</h1><p>Plan del día, cargas de cada serie y registro para tu entrenador.</p>
- <form id="lf"><label for="lc">Tu código de acceso</label><input id="lc" class="pin" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="••••••">
+ <form id="lf"><label for="ln">Apellido y nombre</label><select id="ln"><option value="">Cargando alumnos…</option></select><label for="lc">Tu código de acceso</label><input id="lc" class="pin" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="••••••">
  <p class="err" id="le"></p><button class="btn" type="submit" id="lb">Entrar</button><p class="note">El código te lo pasa Alejandro por WhatsApp. Para tenerla como app: Compartir → Agregar a inicio.</p></form></div>`;
  document.getElementById('lf').addEventListener('submit',async e=>{e.preventDefault();const er=document.getElementById('le'),bt=document.getElementById('lb');
+  const nm=document.getElementById('ln').value;if(!nm){er.textContent='Elegí tu apellido y nombre';return}
   const c=document.getElementById('lc').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==6){er.textContent='El código tiene 6 caracteres';return}
   bt.disabled=true;bt.textContent='Abriendo tu plan…';er.textContent='';let a=null;
-  try{a=await abrir(c)}catch(x){er.textContent='No se pudo cargar el plan. Revisá la conexión.';bt.disabled=false;bt.textContent='Entrar';return}
+  try{a=await abrir(c,nm)}catch(x){er.textContent='No se pudo cargar el plan. Revisá la conexión.';bt.disabled=false;bt.textContent='Entrar';return}
   bt.disabled=false;bt.textContent='Entrar';
-  if(!a){er.textContent='El código no coincide';return}
+  if(!a){er.textContent='El código no coincide con el alumno elegido';return}
   if(S.user!==a.id){S.wk=null;S.day=0}
-  S.user=a.id;S.at=a;S.tab='ent';if(S.wk==null)S.wk=curWeek(a);save();render()});
+  S.user=a.id;S.at=a;S.lastName=nm;S.tab='ent';if(S.wk==null)S.wk=curWeek(a);save();render()});
+ fetch('datos.json',{cache:'no-store'}).then(r=>r.json()).then(D=>{const sel=document.getElementById('ln');if(!sel)return;
+  const ns=[...new Set(D.items.map(i=>i.n).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'es'));
+  sel.innerHTML='<option value="">Elegí tu apellido y nombre</option>'+ns.map(n=>`<option${n===S.lastName?' selected':''}>${esc(n)}</option>`).join('')}).catch(()=>{const sel=document.getElementById('ln');if(sel)sel.innerHTML='<option value="">No se pudo cargar la lista</option>'});
 }
 
 /* ===== Estructura ===== */
