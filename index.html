@@ -154,6 +154,13 @@ textarea,input,select{font:inherit;font-size:16px;width:100%;border:2px solid va
 .vid.none{display:flex;align-items:center;justify-content:center;gap:8px;color:#9aa19a;font-size:13.5px;aspect-ratio:auto;padding:14px;background:#f1f3f0;border:1px dashed var(--line)}
 .vlink{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;font-weight:700;color:var(--g,#3f7a3a)}
 .pv{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#3f7a3a;background:#e9f2e6;border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.vid.mp4{aspect-ratio:auto;background:#0d0f0d;display:flex;justify-content:center}
+.vid.mp4 video{max-width:100%;max-height:52vh;display:block}
+.vbtn{border:0;background:#e9f2e6;color:#2f6a2c;font:700 11.5px Archivo,sans-serif;border-radius:99px;padding:3px 9px;margin-left:6px;cursor:pointer;vertical-align:1px}
+.vpl{position:fixed;inset:0;z-index:40;background:rgba(8,12,8,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+.vpl video,.vpl iframe{max-width:100%;max-height:76vh;border-radius:14px;background:#000;border:0}.vpl iframe{width:min(100%,720px);aspect-ratio:16/9}
+.vpl h3{color:#fff;font:italic 900 20px Archivo,sans-serif;text-align:center}
+.vpl button{background:#fff;color:#1d2a1c;border:0;border-radius:99px;font-weight:800;font-size:16px;padding:10px 26px}
 .plan{font-size:13.5px;color:var(--mute);margin-top:4px}
 .toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
@@ -302,7 +309,7 @@ function viewEnt(){
   :`<button class="btn" id="go">Empezar ${esc(d.d)}</button><p class="note" style="margin-bottom:12px">Primero un wellness corto y arranca el cronómetro.</p>`;
  }
  const ec=d.ec;
- const ecH=ec?`<details class="card ec"${S.start?'':' open'}><summary>Entrada en calor</summary>${(ec.pre||[]).map(x=>`<p>${esc(x)}</p>`).join('')}${(ec.sec||[]).map(s=>`<h4>${esc(s.t)}</h4><ol>${s.i.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`).join('')}${(ec.post||[]).length?`<p>Al terminar: ${esc(ec.post.join(' ').toLowerCase())}</p>`:''}</details>`:'';
+ const ecH=ec?`<details class="card ec"${S.start?'':' open'}><summary>Entrada en calor</summary>${(ec.pre||[]).map(x=>`<p>${esc(x)}</p>`).join('')}${(ec.sec||[]).map(s=>`<h4>${esc(s.t)}${vbtn(s.t)}</h4><ol>${s.i.map(x=>`<li>${esc(x)}${vbtn(x)}</li>`).join('')}</ol>`).join('')}${(ec.post||[]).length?`<p>Al terminar: ${esc(ec.post.join(' ').toLowerCase())}</p>`:''}</details>`:'';
  let lastB=null;
  const exH=ex.map((e,i)=>{const w=e.w[wk]||{},r=regOf(i),ok=exOk(i);let h='';
   if(e.b!==lastB){lastB=e.b;h+=`<div class="bh">Bloque ${esc(e.b||'')}</div>`}
@@ -347,14 +354,17 @@ function msgOf(L){const a=me(),d=a.dias[L.day],W=S.wlog.find(w=>w.u===S.user&&w.
 /* ===== Videos por ejercicio: videos.json { "Nombre del ejercicio": "link" } ===== */
 let VID={};
 const vkey=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-async function loadVid(){try{const r=await fetch('videos.json',{cache:'no-store'});const j=await r.json();const v=j.videos||j;VID={};for(const k in v){const u=String(v[k]||'').trim();if(/^https:\/\//.test(u))VID[vkey(k)]=u}}catch(e){VID={}}}
+async function loadVid(){try{const r=await fetch('videos.json',{cache:'no-store'});const j=await r.json();const v=j.videos||j;VID={};for(const k in v){const u=String(v[k]||'').trim();if(/^https:\/\//.test(u)||/^videos\/[\w-]+\.mp4$/.test(u))VID[vkey(k)]=u}}catch(e){VID={}}}
 const vidOf=e=>VID[vkey(e.n)]||'';
+const ecKey=t=>String(t||'').replace(/\s*\(\d+\s*series?\)\s*$/i,'').replace(/\s+x\s?(\d|RIR).*$/i,'').trim();
+const vidTxt=t=>VID[vkey(t)]||VID[vkey(ecKey(t))]||'';
 function embedOf(u){let m;
  if(m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/))return'https://www.youtube-nocookie.com/embed/'+m[1]+'?rel=0&playsinline=1';
  if(m=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{10,})/))return'https://drive.google.com/file/d/'+m[1]+'/preview';
  if(m=u.match(/vimeo\.com\/(?:video\/)?(\d+)/))return'https://player.vimeo.com/video/'+m[1];
  return''}
 function vidH(e){const u=vidOf(e);if(!u)return'<div class="vid none">▶ Video del ejercicio: próximamente</div>';
+ if(/\.mp4$/.test(u))return`<div class="vid mp4"><video src="${esc(u)}" poster="${esc(u.replace(/\.mp4$/,'.jpg'))}" controls playsinline loop muted preload="none" aria-label="Video: ${esc(nice(e.n))}"></video></div>`;
  const em=embedOf(u);return em?`<div class="vid"><iframe src="${esc(em)}" title="Video: ${esc(nice(e.n))}" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`:`<a class="vlink" href="${esc(u)}" target="_blank" rel="noopener">▶ Ver video del ejercicio</a>`}
 
 /* ===== Devolver a la planilla: kg, reps y RIR que carga el alumno (Apps Script de Alejandro) ===== */
@@ -369,6 +379,13 @@ async function flushSheet(){if(!SHEET_URL||flushing||!(S.pend||[]).length)return
  try{while(S.pend.length){const p=S.pend[0];await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)});S.pend.shift();save()}}catch(x){}finally{flushing=false}}
 window.addEventListener('online',flushSheet);
 async function tokOf(code){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pfalbo-sheet:'+code));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,32)}
+const vbtn=t=>{const u=vidTxt(t);return u?` <button class="vbtn" type="button" data-vid="${esc(u)}" data-vt="${esc(ecKey(t))}" aria-label="Ver video: ${esc(ecKey(t))}">▶ video</button>`:''};
+function playVid(u,t){const o=document.createElement('div');o.className='vpl';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Video: '+t);
+ const em=/\.mp4$/.test(u)?'':embedOf(u);
+ o.innerHTML=`<h3></h3>${em?`<iframe src="${esc(em)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`:`<video src="${esc(u)}" controls autoplay loop muted playsinline></video>`}<button type="button">Cerrar</button>`;
+ o.querySelector('h3').textContent=t;const close=()=>{o.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape')close()};
+ o.querySelector('button').onclick=close;o.onclick=e=>{if(e.target===o)close()};document.addEventListener('keydown',k);document.body.append(o);o.querySelector('button').focus()}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.vbtn');if(!b)return;e.preventDefault();e.stopPropagation();playVid(b.dataset.vid,b.dataset.vt)});
 function openEx(i){
  const a=me(),d=a.dias[S.day],e=d.ex[i],w=e.w[S.wk]||{},saved=regOf(i);
  let sets=saved?saved.sets.map(s=>({...s})):((w.s||[]).length?w.s.map(s=>({kg:String(s.kg||'').replace(',','.'),r:String(s.r||'').match(/^\d+/)?.[0]||'',rir:String(s.rir||'').match(/^\d+/)?.[0]||''})):[{kg:'',r:'',rir:''}]);
