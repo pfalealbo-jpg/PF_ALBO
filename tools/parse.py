@@ -28,7 +28,7 @@ def num_or_text(v):
     if s in ('?', '-', 'x', '$', '*$'):
         return ''
     s = s.replace('?', '').strip()
-    s = re.sub(r'(?<=\d)\s*(kg|k|R|r)\.?(\s*c/\s?[a-zA-Z]+\.?)?$', '', s)
+    s = re.sub(r'(?<=\d)\s*((kg|k|R|r)\.?)?(\s*c/\s?[a-zA-Z]+\.?)?$', '', s)
     if len(re.findall(r'[A-Za-zÁÉÍÓÚáéíóúñ]', s)) >= 3:
         return ''
     return s.replace(',', '.') if re.fullmatch(r'\d+[.,]\d+', s) else s
