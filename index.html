@@ -224,7 +224,7 @@ const fmtN=v=>String(v||'').replace('.',',');
 const rx=s=>(s.kg?fmtN(s.kg)+' kg × ':'')+fmtN(s.r||'—')+(s.p?' ('+s.p+')':'');
 function rirTxt(ss){const r=ss.map(s=>s.rir).filter(Boolean);if(!r.length)return'';return'RIR '+([...new Set(r)].length===1?r[0]:r.join(' · '))}
 const hasRaw=s=>s.rt!=null||s.kt!=null||s.it!=null;
-const sx=s=>hasRaw(s)?[s.kt,s.rt,s.it?'RIR '+s.it:''].filter(Boolean).join(' · '):rx(s)+(s.rir?' · RIR '+s.rir:'');
+const sx=s=>hasRaw(s)?[s.kt,s.rt,s.xt,s.it?'RIR '+s.it:''].filter(Boolean).join(' · '):rx(s)+(s.rir?' · RIR '+s.rir:'');
 function presc(w){const ss=(w&&w.s)||[];if(!ss.length)return w&&w.nota?w.nota:'Según indicación';
  if(!ss.some(hasRaw)){const same=ss.every(s=>rx(s)===rx(ss[0]));return(same?ss.length+' × '+rx(ss[0]):ss.map(rx).join(' · '))+(rirTxt(ss)?' · '+rirTxt(ss):'')}
  const same=ss.every(s=>sx(s)===sx(ss[0]));return same?ss.length+' × '+sx(ss[0]):ss.map(sx).join('  |  ')}
@@ -320,13 +320,14 @@ function viewEnt(){
  const ec=d.ec;
  const ecH=ec?`<details class="card ec"${S.start?'':' open'}><summary>Entrada en calor</summary>${(ec.pre||[]).map(x=>`<p>${esc(x)}</p>`).join('')}${(ec.sec||[]).filter(s=>!isAct(s)).map(s=>`<h4>${esc(s.t)}${vbtn(s.t)}</h4><ol>${s.i.map(x=>`<li>${esc(x)}${vbtn(x)}</li>`).join('')}</ol>`).join('')}${(ec.post||[]).length?`<p>Al terminar: ${esc(ec.post.join(' ').toLowerCase())}</p>`:''}</details>`:'';
  const act=ec?(ec.sec||[]).find(isAct):null,ns=act?(act.t.match(/\d+/)||[''])[0]:'',ar=S.reg[rk(S.day,wk)]||{};
- const actH=act?`<div class="bh">${esc(act.t)}</div>`+act.i.map((x,n)=>{const m=x.match(/^(.*?)\s*x\s?(\S.*)$/i),nm=m?m[1].trim():ecKey(x),rp=m?m[2].trim():'',ok=!!(ar['a'+n]&&ar['a'+n].tick);
+ const actH=act?`<div class="bh">${esc(act.t)}</div>`+act.i.map((x,n)=>{const m=x.match(/^(.*?)\s*x\s?((?:\d|RIR|\d)[\s\S]*)$/i),nm=m?m[1].trim():ecKey(x),rp=m?m[2].trim():'',ok=!!(ar['a'+n]&&ar['a'+n].tick);
   return`<div class="ex act${ok?' done':''}"><div class="lc"><b class="lt">${n+1}</b>${vth(vidTxt(x),ecKey(x))}</div><button class="open" data-act="${n}" aria-pressed="${ok}"><div class="n">${esc(nm)}</div><div class="d">${esc((ns?ns+' × ':'')+rp)}</div><div class="reg${ok?' ok':' nc'}">${ok?'✓ Hecho':'Tocá para tildar'}</div></button><span class="chk" aria-hidden="true">✓</span></div>`}).join(''):'';
- let lastB=null;
+ let lastB=null,lastL='';
  const exH=ex.map((e,i)=>{const w=e.w[wk]||{},r=regOf(i),ok=exOk(i);let h='';
-  if(e.b!==lastB){lastB=e.b;h+=`<div class="bh">Bloque ${esc(e.b||'')}</div>`}
+  if(e.b!==lastB){lastB=e.b;lastL='';h+=`<div class="bh">Bloque ${esc(e.b||'')}</div>`}
+  if(e.l)lastL=e.l;const L=e.l||lastL;
   const st=r&&r.sets.length?(ok?`<div class="reg ok">✓ ${r.sets.map(s=>(s.kg?fmtN(s.kg)+'×':'')+s.r).join(' · ')}${r.msg?' · con mensaje':''}</div>`:'<div class="reg">Faltan datos en alguna serie</div>'):'<div class="reg">Tocá para cargar tus series</div>';
-  return h+`<div class="ex${ok?' done':''}"><div class="lc"><b class="lt${e.l?'':' p'}">${esc(e.b||'')}${esc(e.l||'+')}</b>${vth(vidOf(e),nice(e.n))}</div><button class="open" data-ex="${i}"><div class="n">${esc(nice(e.n))}</div><div class="d">${esc(presc(w))}</div>${e.nota?`<div class="nt">${esc(e.nota)}</div>`:''}${w.nota&&w.s?`<div class="nt">${esc(w.nota)}</div>`:''}${st}</button><span class="chk" aria-hidden="true">✓</span></div>`}).join('');
+  return h+`<div class="ex${ok?' done':''}"><div class="lc"><b class="lt${L?'':' p'}">${esc(e.b||'')}${esc(L||'+')}</b>${vth(vidOf(e),nice(e.n))}</div><button class="open" data-ex="${i}"><div class="n">${esc(nice(e.n))}</div><div class="d">${esc(presc(w))}</div>${e.nota?`<div class="nt">${esc(e.nota)}</div>`:''}${w.nota&&w.s?`<div class="nt">${esc(w.nota)}</div>`:''}${st}</button><span class="chk" aria-hidden="true">✓</span></div>`}).join('');
  const inner=`${weeksH(a,busy)}<div class="dcards" role="group" aria-label="Día">${a.dias.map((x,i)=>`<button class="t-${esc(tipo)}" data-day="${i}" aria-pressed="${S.day===i}"${busy?' disabled':''}><b>${esc(x.d)}</b><span>${weekLbl(a,wk)}</span><small>${esc(tipo)}</small>${doneDay(i,wk)?'<span class="ok">✓</span>':''}</button>`).join('')}</div>
  ${busy?'<p class="note" style="margin:-4px 0 10px">Terminá la sesión en curso para cambiar de semana o de día.</p>':''}${top}${ecH}
  <div class="card"><div class="row"><span class="tbadge t-${esc(tipo)}">${esc(tipo||'semana')}</span><span class="mute">${nOk}/${ex.length} cargados</span></div>
