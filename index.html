@@ -303,9 +303,9 @@ function viewEnt(){
   <p class="err" id="rerr"></p><button class="btn" id="rgo">Guardar sesión</button></div>`;
  }else{
   const L=S.log.find(l=>l.u===S.user&&l.wk===wk&&l.day===S.day);
-  top=L?`<div class="card"><div class="row"><div><h2 style="font-size:24px">Sesión registrada</h2><p class="mute" style="margin:2px 0 0">${fmtD(L.fecha)} · ${L.min} min · RPE ${L.rpe} · Carga ${L.min*L.rpe} UA</p></div></div>
+  top=L?`<div class="card"><div class="row"><div><h2 style="font-size:24px">Sesión registrada</h2><p class="mute" style="margin:2px 0 0">${fmtD(L.fecha)}${L.ini?' · '+L.ini+' a '+L.fin:''} · ${L.min} min · RPE ${L.rpe} · Carga ${L.min*L.rpe} UA</p></div></div>
    <div class="two" style="margin-top:12px"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(msgOf(L))}" target="_blank" rel="noopener">Enviar por WhatsApp</a><button class="btn dark" id="cp">Copiar resumen</button></div>
-   <p class="note">WhatsApp abre el chat: elegí a Alejandro y mandalo.</p><button class="btn sec" id="go" style="margin-top:10px">Repetir este día</button></div>`
+   <p class="note">Ya le llegó a Alejandro en su planilla. Si querés, también podés mandarle el resumen por WhatsApp.</p><button class="btn sec" id="go" style="margin-top:10px">Repetir este día</button></div>`
   :`<button class="btn" id="go">Empezar ${esc(d.d)}</button><p class="note" style="margin-bottom:12px">Primero un wellness corto y arranca el cronómetro.</p>`;
  }
  const ec=d.ec;
@@ -331,14 +331,21 @@ function viewEnt(){
  root.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{const z=b.dataset.z;draft.zonas=draft.zonas.includes(z)?draft.zonas.filter(x=>x!==z):[...draft.zonas,z];draft.com=$('wcom').value;render()});
  if($('wcan'))$('wcan').onclick=()=>{S.stage=null;render()};
  if($('wgo'))$('wgo').onclick=()=>{draft.com=$('wcom').value.trim();if(Q.some(([k])=>!draft[k])){$('werr').textContent='Respondé todas las preguntas';return}
-  S.wlog.unshift({u:S.user,fecha:TODAY,...draft});S.stage=null;S.start=Date.now();warned=false;save();render();toast('¡A entrenar!')};
+  S.start=Date.now();S.sid=S.user+'-'+S.start;S.wlog.unshift({u:S.user,fecha:TODAY,sid:S.sid,...draft});
+  toReg({k:'well',id:S.sid,f:TODAY,h:hm(S.start),w:{sueno:Q[0][3][draft.sueno-1],cal:draft.cal,ene:draft.ene,dol:draft.dol,est:draft.est,ani:draft.ani,zonas:draft.zonas.join(', '),com:draft.com}});
+  S.stage=null;warned=false;save();render();toast('¡A entrenar!')};
  if($('fin'))$('fin').onclick=()=>{const f=ex.length-nOk;if(f&&!warned){warned=true;$('ferr').textContent=`Te faltan cargar ${f} ejercicio${f>1?'s':''}. Si no los hiciste, podés finalizar igual.`;$('fin').textContent='Finalizar igual';return}
-  S.lastDur=Date.now()-S.start;S.start=null;S.stage='rpe';rpe=0;save();render()};
+  S.lastDur=Date.now()-S.start;S.lastStart=S.start;S.lastEnd=Date.now();S.start=null;S.stage='rpe';rpe=0;save();render()};
  root.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rpe=+b.dataset.r;render()});
  if($('rgo'))$('rgo').onclick=()=>{if(!rpe){$('rerr').textContent='Elegí un valor';return}
   const min=Math.max(1,Math.round(S.lastDur/60000));
   S.log=S.log.filter(l=>!(l.u===S.user&&l.wk===wk&&l.day===S.day));
-  S.log.unshift({u:S.user,fecha:TODAY,wk,day:S.day,min,rpe,hechos:nOk,tot:ex.length});S.stage=null;save();render();toast('Sesión guardada')};
+  const ini=S.lastStart?hm(S.lastStart):'',fin=S.lastEnd?hm(S.lastEnd):'';
+  S.log.unshift({u:S.user,fecha:TODAY,wk,day:S.day,min,rpe,hechos:nOk,tot:ex.length,ini,fin});
+  const reg=S.reg[rk(S.day,wk)]||{},sr=[];
+  ex.forEach((e,i)=>{const r=reg[i];if(!r||!r.sets.length)return;r.sets.forEach((q,n)=>sr.push([(e.b||'')+(e.l||''),nice(e.n),n+1,q.kg,q.r,q.rir,n===0?r.msg||'':'']))});
+  toReg({k:'ses',id:S.sid||(S.user+'-'+(S.lastStart||Date.now())),f:TODAY,meso:nice(a.meso),sem:weekLbl(a,wk)+(weekRange(a,wk)?' ('+weekRange(a,wk)+')':''),tipo,dia:d.d,ini,fin,min,rpe,hc:nOk,tot:ex.length,s:sr});
+  S.stage=null;save();render();toast('Sesión guardada y enviada a Alejandro')};
  if($('cp'))$('cp').onclick=async()=>{const L=S.log.find(l=>l.u===S.user&&l.wk===wk&&l.day===S.day);try{await navigator.clipboard.writeText(msgOf(L));toast('Resumen copiado')}catch(e){toast('No se pudo copiar')}};
  tick();
 }
@@ -369,6 +376,9 @@ function vidH(e){const u=vidOf(e);if(!u)return'<div class="vid none">▶ Video d
 
 /* ===== Devolver a la planilla: kg, reps y RIR que carga el alumno (Apps Script de Alejandro) ===== */
 const SHEET_URL='https://script.google.com/macros/s/AKfycbyZDBZ3mqSBC4S0WNFH-nw95dSTFboAVknosCEL0Wv86fSINnOnS2OmamPu0DpOmJK4/exec';/* URL de la aplicación web de Apps Script (termina en /exec) */
+const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+/* Registro central (planilla REGISTRO APP PF ALBO): wellness al empezar, sesión y cargas al cerrar */
+function toReg(p){if(!SHEET_URL||!S.tok)return;const a=me();if(!a)return;S.pend=(S.pend||[]).concat([{...p,a:a.n,tok:S.tok}]);save();flushSheet()}
 const TODAY_DM=()=>{const d=new Date();return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')};
 function toSheet(e,w,sets){const a=me();if(!SHEET_URL||!a||!a.sync||!S.tok)return;const ch=[];
  sets.forEach((x,k)=>{const p=(w.s||[])[k];if(!p)return;
@@ -473,7 +483,7 @@ function viewHist(){
  if(!L.length){shell(`<div class="card"><p style="margin:0">Todavía no registraste sesiones. Cuando termines una y cargues el RPE, aparece acá con su carga.</p></div>`,`<p>${esc(a.n)}</p><h1>Sin sesiones todavía</h1>`);return}
  const desde=iso(new Date(today.getTime()-27*864e5)),M=L.filter(l=>l.fecha>=desde),tot=M.reduce((s,l)=>s+l.min*l.rpe,0),mx=Math.max(...L.map(l=>l.min*l.rpe));
  const inner=`<div class="stats"><div class="card"><div class="big">${M.length}</div><div class="mute">sesiones</div></div><div class="card"><div class="big">${M.length?Math.round(M.reduce((s,l)=>s+l.min,0)/M.length):0}</div><div class="mute">min promedio</div></div><div class="card"><div class="big">${M.length?(M.reduce((s,l)=>s+l.rpe,0)/M.length).toFixed(1).replace('.',','):'–'}</div><div class="mute">RPE promedio</div></div></div>
- <div class="card"><h2 style="font-size:24px;margin-bottom:4px">Tus sesiones</h2>${L.slice(0,40).map(l=>`<div class="hs"><div class="row"><b>${fmtD(l.fecha)} · ${esc(a.dias[l.day]?a.dias[l.day].d:'')} · ${weekLbl(a,l.wk)}</b><span class="mute">${l.min} min · RPE ${l.rpe}</span></div><div class="hbar"><i style="width:${Math.round(l.min*l.rpe/mx*100)}%"></i></div><div class="mute" style="margin-top:3px">Carga ${l.min*l.rpe} UA · ${l.hechos}/${l.tot} ejercicios</div></div>`).join('')}
+ <div class="card"><h2 style="font-size:24px;margin-bottom:4px">Tus sesiones</h2>${L.slice(0,40).map(l=>`<div class="hs"><div class="row"><b>${fmtD(l.fecha)} · ${esc(a.dias[l.day]?a.dias[l.day].d:'')} · ${weekLbl(a,l.wk)}</b><span class="mute">${l.min} min · RPE ${l.rpe}</span></div><div class="hbar"><i style="width:${Math.round(l.min*l.rpe/mx*100)}%"></i></div><div class="mute" style="margin-top:3px">${l.ini?l.ini+' a '+l.fin+' · ':''}Carga ${l.min*l.rpe} UA · ${l.hechos}/${l.tot} ejercicios</div></div>`).join('')}
  <p class="note">Carga = minutos × RPE. Últimas 4 semanas arriba: ${tot} UA. Se guarda en este celular.</p></div>`;
  shell(inner,`<p>${esc(a.n)} · últimas 4 semanas</p><h1>${tot} UA de carga</h1>`);
 }
