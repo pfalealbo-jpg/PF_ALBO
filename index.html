@@ -344,7 +344,7 @@ function viewEnt(){
   S.log.unshift({u:S.user,fecha:TODAY,wk,day:S.day,min,rpe,hechos:nOk,tot:ex.length,ini,fin});
   const reg=S.reg[rk(S.day,wk)]||{},sr=[];
   ex.forEach((e,i)=>{const r=reg[i];if(!r||!r.sets.length)return;r.sets.forEach((q,n)=>sr.push([(e.b||'')+(e.l||''),nice(e.n),n+1,q.kg,q.r,q.rir,n===0?r.msg||'':'']))});
-  toReg({k:'ses',id:S.sid||(S.user+'-'+(S.lastStart||Date.now())),f:TODAY,meso:nice(a.meso),sem:weekLbl(a,wk)+(weekRange(a,wk)?' ('+weekRange(a,wk)+')':''),tipo,dia:d.d,ini,fin,min,rpe,hc:'Hizo '+nOk,tot:ex.length,s:sr});
+  toReg({k:'ses',id:S.sid||(S.user+'-'+(S.lastStart||Date.now())),f:TODAY,meso:nice(a.meso),sem:weekLbl(a,wk)+(weekRange(a,wk)?' ('+weekRange(a,wk)+')':''),tipo,dia:d.d,ini,fin,min,rpe,hc:nOk,tot:ex.length+(ex.length<10?' ej':'ej'),s:sr});
   S.stage=null;save();render();toast('Sesión guardada y enviada a Alejandro')};
  if($('cp'))$('cp').onclick=async()=>{const L=S.log.find(l=>l.u===S.user&&l.wk===wk&&l.day===S.day);try{await navigator.clipboard.writeText(msgOf(L));toast('Resumen copiado')}catch(e){toast('No se pudo copiar')}};
  tick();
