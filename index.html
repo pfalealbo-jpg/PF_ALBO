@@ -375,7 +375,7 @@ function vidH(e){const u=vidOf(e);if(!u)return'<div class="vid none">▶ Video d
  const em=embedOf(u);return em?`<div class="vid"><iframe src="${esc(em)}" title="Video: ${esc(nice(e.n))}" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`:`<a class="vlink" href="${esc(u)}" target="_blank" rel="noopener">▶ Ver video del ejercicio</a>`}
 
 /* ===== Devolver a la planilla: kg, reps y RIR que carga el alumno (Apps Script de Alejandro) ===== */
-const SHEET_URL='https://script.google.com/macros/s/AKfycbyZDBZ3mqSBC4S0WNFH-nw95dSTFboAVknosCEL0Wv86fSINnOnS2OmamPu0DpOmJK4/exec';/* URL de la aplicación web de Apps Script (termina en /exec) */
+const SHEET_URL='https://script.google.com/macros/s/AKfycby70RGeb-_psfQYR-VnDivqQOiychazNFxL88g9g0RS4JfXlKRnkEsLASBhwesrUpS7bQ/exec';/* URL de la aplicación web de Apps Script (termina en /exec) */
 const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 /* Registro central (planilla REGISTRO APP PF ALBO): wellness al empezar, sesión y cargas al cerrar */
 function toReg(p){if(!SHEET_URL||!S.tok)return;const a=me();if(!a)return;S.pend=(S.pend||[]).concat([{...p,a:a.n,tok:S.tok}]);save();flushSheet()}
