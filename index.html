@@ -112,6 +112,14 @@ nav button[aria-current=true]{color:var(--g2)}
 .bh::after{content:"";flex:1;height:2px;background:var(--line)}
 .ex{display:grid;grid-template-columns:40px minmax(0,1fr) 32px;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
 .bh+.ex{border-top:0}
+.ex{grid-template-columns:68px minmax(0,1fr) 32px}
+.lc{display:flex;flex-direction:column;align-items:center;gap:6px}
+.vth{width:64px;height:64px;border-radius:12px;overflow:hidden;position:relative;border:0;padding:0;background:#1c221c;cursor:pointer;display:block;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.vth img{width:100%;height:100%;object-fit:cover;display:block}
+.vth i{position:absolute;inset:0;margin:auto;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;color:#3f7a3a}
+.vth i svg{width:14px;height:14px;margin-left:2px}
+.ex.act .open{cursor:pointer}
+.reg.nc{color:var(--mute)}
 .lt{width:36px;height:36px;border-radius:10px;background:#141814;color:#fff;display:grid;place-items:center;font:italic 900 17px Archivo,sans-serif}
 .lt.p{background:transparent;color:var(--mute);border:1.5px dashed var(--line);font-size:13px}
 .open{background:none;border:0;padding:0;text-align:left;width:100%}
@@ -280,6 +288,7 @@ function regOf(i){return(S.reg[rk(S.day,S.wk)]||{})[i]}
 const setOk=s=>s.r!==''&&s.r!=null;
 function exOk(i){const r=regOf(i);return!!(r&&r.sets.length&&r.sets.every(setOk))}
 
+const isAct=s=>/^activ/i.test(s.t||'');
 function viewEnt(){
  const a=me(),wk=Math.min(S.wk??curWeek(a),a.micros.length-1);S.wk=wk;
  const d=a.dias[S.day]||a.dias[0],tipo=(a.micros[wk]||{}).tipo||'',busy=S.start||S.stage;
@@ -309,16 +318,19 @@ function viewEnt(){
   :`<button class="btn" id="go">Empezar ${esc(d.d)}</button><p class="note" style="margin-bottom:12px">Primero un wellness corto y arranca el cronómetro.</p>`;
  }
  const ec=d.ec;
- const ecH=ec?`<details class="card ec"${S.start?'':' open'}><summary>Entrada en calor</summary>${(ec.pre||[]).map(x=>`<p>${esc(x)}</p>`).join('')}${(ec.sec||[]).map(s=>`<h4>${esc(s.t)}${vbtn(s.t)}</h4><ol>${s.i.map(x=>`<li>${esc(x)}${vbtn(x)}</li>`).join('')}</ol>`).join('')}${(ec.post||[]).length?`<p>Al terminar: ${esc(ec.post.join(' ').toLowerCase())}</p>`:''}</details>`:'';
+ const ecH=ec?`<details class="card ec"${S.start?'':' open'}><summary>Entrada en calor</summary>${(ec.pre||[]).map(x=>`<p>${esc(x)}</p>`).join('')}${(ec.sec||[]).filter(s=>!isAct(s)).map(s=>`<h4>${esc(s.t)}${vbtn(s.t)}</h4><ol>${s.i.map(x=>`<li>${esc(x)}${vbtn(x)}</li>`).join('')}</ol>`).join('')}${(ec.post||[]).length?`<p>Al terminar: ${esc(ec.post.join(' ').toLowerCase())}</p>`:''}</details>`:'';
+ const act=ec?(ec.sec||[]).find(isAct):null,ns=act?(act.t.match(/\d+/)||[''])[0]:'',ar=S.reg[rk(S.day,wk)]||{};
+ const actH=act?`<div class="bh">${esc(act.t)}</div>`+act.i.map((x,n)=>{const m=x.match(/^(.*?)\s*x\s?(\S.*)$/i),nm=m?m[1].trim():ecKey(x),rp=m?m[2].trim():'',ok=!!(ar['a'+n]&&ar['a'+n].tick);
+  return`<div class="ex act${ok?' done':''}"><div class="lc"><b class="lt">${n+1}</b>${vth(vidTxt(x),ecKey(x))}</div><button class="open" data-act="${n}" aria-pressed="${ok}"><div class="n">${esc(nm)}</div><div class="d">${esc((ns?ns+' × ':'')+rp)}</div><div class="reg${ok?' ok':' nc'}">${ok?'✓ Hecho':'Tocá para tildar'}</div></button><span class="chk" aria-hidden="true">✓</span></div>`}).join(''):'';
  let lastB=null;
  const exH=ex.map((e,i)=>{const w=e.w[wk]||{},r=regOf(i),ok=exOk(i);let h='';
   if(e.b!==lastB){lastB=e.b;h+=`<div class="bh">Bloque ${esc(e.b||'')}</div>`}
   const st=r&&r.sets.length?(ok?`<div class="reg ok">✓ ${r.sets.map(s=>(s.kg?fmtN(s.kg)+'×':'')+s.r).join(' · ')}${r.msg?' · con mensaje':''}</div>`:'<div class="reg">Faltan datos en alguna serie</div>'):'<div class="reg">Tocá para cargar tus series</div>';
-  return h+`<div class="ex${ok?' done':''}"><b class="lt${e.l?'':' p'}">${esc(e.b||'')}${esc(e.l||'+')}</b><button class="open" data-ex="${i}"><div class="n">${esc(nice(e.n))}${vidOf(e)?'<span class="pv">▶ video</span>':''}</div><div class="d">${esc(presc(w))}</div>${e.nota?`<div class="nt">${esc(e.nota)}</div>`:''}${w.nota&&w.s?`<div class="nt">${esc(w.nota)}</div>`:''}${st}</button><span class="chk" aria-hidden="true">✓</span></div>`}).join('');
+  return h+`<div class="ex${ok?' done':''}"><div class="lc"><b class="lt${e.l?'':' p'}">${esc(e.b||'')}${esc(e.l||'+')}</b>${vth(vidOf(e),nice(e.n))}</div><button class="open" data-ex="${i}"><div class="n">${esc(nice(e.n))}</div><div class="d">${esc(presc(w))}</div>${e.nota?`<div class="nt">${esc(e.nota)}</div>`:''}${w.nota&&w.s?`<div class="nt">${esc(w.nota)}</div>`:''}${st}</button><span class="chk" aria-hidden="true">✓</span></div>`}).join('');
  const inner=`${weeksH(a,busy)}<div class="dcards" role="group" aria-label="Día">${a.dias.map((x,i)=>`<button class="t-${esc(tipo)}" data-day="${i}" aria-pressed="${S.day===i}"${busy?' disabled':''}><b>${esc(x.d)}</b><span>${weekLbl(a,wk)}</span><small>${esc(tipo)}</small>${doneDay(i,wk)?'<span class="ok">✓</span>':''}</button>`).join('')}</div>
  ${busy?'<p class="note" style="margin:-4px 0 10px">Terminá la sesión en curso para cambiar de semana o de día.</p>':''}${top}${ecH}
  <div class="card"><div class="row"><span class="tbadge t-${esc(tipo)}">${esc(tipo||'semana')}</span><span class="mute">${nOk}/${ex.length} cargados</span></div>
- <div class="hint">Los ejercicios de cada bloque van seguidos (A, B, C) y después descansás <b>2'30" a 3'</b>. Tocá cada uno y anotá kilos, repeticiones y RIR de cada serie.</div>${exH}</div>
+ <div class="hint">Los ejercicios de cada bloque van seguidos (A, B, C) y después descansás <b>2'30" a 3'</b>. Tocá cada uno y anotá kilos, repeticiones y RIR de cada serie.</div>${actH}${exH}</div>
  <p class="note">${esc(nice(a.meso))} · plan armado por Alejandro Albo, Lic. en Alto Rendimiento Deportivo</p>`;
  shell(inner,hello);
  const $=id=>document.getElementById(id);
@@ -326,6 +338,7 @@ function viewEnt(){
  {const ws=document.getElementById('wsel');if(ws)ws.onchange=()=>{S.wk=+ws.value;save();render()}}
  root.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{S.day=+b.dataset.day;save();render()});
  root.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>openEx(+b.dataset.ex));
+ root.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{const k=rk(S.day,wk),n='a'+b.dataset.act;S.reg[k]=S.reg[k]||{};const on=!(S.reg[k][n]&&S.reg[k][n].tick);if(on)S.reg[k][n]={tick:1,sets:[]};else delete S.reg[k][n];save();render();toast(on?'Activación tildada ✓':'Tilde quitado')});
  if($('go'))$('go').onclick=()=>{draft={sueno:0,cal:0,ene:0,dol:0,est:0,ani:0,zonas:[],com:''};S.stage='well';render()};
  root.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{draft[b.dataset.q]=+b.dataset.v;draft.com=$('wcom').value;render()});
  root.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{const z=b.dataset.z;draft.zonas=draft.zonas.includes(z)?draft.zonas.filter(x=>x!==z):[...draft.zonas,z];draft.com=$('wcom').value;render()});
@@ -389,13 +402,15 @@ async function flushSheet(){if(!SHEET_URL||flushing||!(S.pend||[]).length)return
  try{while(S.pend.length){const p=S.pend[0];await fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)});S.pend.shift();save()}}catch(x){}finally{flushing=false}}
 window.addEventListener('online',flushSheet);
 async function tokOf(code){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('pfalbo-sheet:'+code));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,32)}
+const playSvg='<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></i>';
+const vth=(u,t)=>u?`<button class="vth vbtn2" type="button" data-vid="${esc(u)}" data-vt="${esc(t)}" aria-label="Ver video: ${esc(t)}">${/\.mp4$/i.test(u)?`<img src="${esc(u.replace(/\.mp4$/i,'.jpg'))}" alt="" loading="lazy">`:''}${playSvg}</button>`:'';
 const vbtn=t=>{const u=vidTxt(t);return u?` <button class="vbtn" type="button" data-vid="${esc(u)}" data-vt="${esc(ecKey(t))}" aria-label="Ver video: ${esc(ecKey(t))}">▶ video</button>`:''};
 function playVid(u,t){const o=document.createElement('div');o.className='vpl';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Video: '+t);
  const em=/\.mp4$/.test(u)?'':embedOf(u);
  o.innerHTML=`<h3></h3>${em?`<iframe src="${esc(em)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`:`<video src="${esc(u)}" controls autoplay loop muted playsinline></video>`}<button type="button">Cerrar</button>`;
  o.querySelector('h3').textContent=t;const close=()=>{o.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape')close()};
  o.querySelector('button').onclick=close;o.onclick=e=>{if(e.target===o)close()};document.addEventListener('keydown',k);document.body.append(o);o.querySelector('button').focus()}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.vbtn');if(!b)return;e.preventDefault();e.stopPropagation();playVid(b.dataset.vid,b.dataset.vt)});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.vbtn,.vbtn2');if(!b)return;e.preventDefault();e.stopPropagation();playVid(b.dataset.vid,b.dataset.vt)});
 function openEx(i){
  const a=me(),d=a.dias[S.day],e=d.ex[i],w=e.w[S.wk]||{},saved=regOf(i);
  let sets=saved?saved.sets.map(s=>({...s})):((w.s||[]).length?w.s.map(s=>({kg:String(s.kg||'').replace(',','.'),r:String(s.r||'').match(/^\d+/)?.[0]||'',rir:String(s.rir||'').match(/^\d+/)?.[0]||''})):[{kg:'',r:'',rir:''}]);
