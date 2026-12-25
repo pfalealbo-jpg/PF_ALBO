@@ -224,7 +224,7 @@ const b64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
 async function abrir(code,nm){const r=await fetch('datos.json',{cache:'no-store'});const D=await r.json();if(nm)D.items=D.items.filter(i=>i.n===nm);const enc=new TextEncoder().encode(code);
  const base=await crypto.subtle.importKey('raw',enc,'PBKDF2',false,['deriveKey']);
  for(const it of D.items){const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(it.s),iterations:D.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
-  try{const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(it.iv)},key,b64(it.ct));return JSON.parse(new TextDecoder().decode(pt))}catch(e){}}
+  try{const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(it.iv)},key,b64(it.ct));const a=JSON.parse(new TextDecoder().decode(pt));a.micros=a.micros||[];a.dias=a.dias||[];return a}catch(e){}}
  return null}
 function viewLogin(){
  root.innerHTML=`<div class="login"><img src="logo.jpg" alt="PF ALBO Entrenamiento"><h1>Tu entrenamiento, semana a semana</h1><p>Plan del día, cargas de cada serie y registro para tu entrenador.</p>
@@ -450,6 +450,7 @@ function viewEval(){
   const d=c.querySelector('.evd');d.innerHTML='<b>'+esc(h.dataset.t)+'</b>';d.classList.add('on');
   const ch=c.querySelector('.evh .chip');if(ch&&h.dataset.c){const[tx,cl,vs]=h.dataset.c.split('|');ch.className='chip'+(cl?' '+cl:'');ch.innerHTML=esc(tx)+(vs?'<small>'+esc(vs)+'</small>':'')}}));
 }
+function viewPrep(){const a=me();shell(`<div class="card"><h2 style="font-size:24px;margin-bottom:6px">Tu plan está en preparación</h2><p style="margin:0">Alejandro está armando tu primer mesociclo. Cuando esté listo, lo vas a ver acá con tus días, series y cargas.</p></div>`,`<p>${esc(a.n)}</p><h1>¡Bienvenido/a!</h1>`)}
 function viewHist(){
  const a=me(),L=S.log.filter(l=>l.u===S.user);
  if(!L.length){shell(`<div class="card"><p style="margin:0">Todavía no registraste sesiones. Cuando termines una y cargues el RPE, aparece acá con su carga.</p></div>`,`<p>${esc(a.n)}</p><h1>Sin sesiones todavía</h1>`);return}
@@ -465,6 +466,7 @@ function render(){if(!vidP)vidP=loadVid().then(()=>{if(S.at)render()});
  if(!S.user)return viewLogin();
  const a=me();if(!a||a.id!==S.user||!S.tok){S.user=null;S.at=null;save();return viewLogin()}
  flushSheet();
+ if(!(a.dias||[]).length&&(S.tab==='ent'||S.tab==='plan'))return viewPrep();
  ({ent:viewEnt,plan:viewPlan,eval:viewEval,hist:viewHist}[S.tab]||viewEnt)();
 }
 render();
