@@ -332,7 +332,7 @@ function viewEnt(){
  if($('wcan'))$('wcan').onclick=()=>{S.stage=null;render()};
  if($('wgo'))$('wgo').onclick=()=>{draft.com=$('wcom').value.trim();if(Q.some(([k])=>!draft[k])){$('werr').textContent='Respondé todas las preguntas';return}
   S.start=Date.now();S.sid=S.user+'-'+S.start;S.wlog.unshift({u:S.user,fecha:TODAY,sid:S.sid,...draft});
-  toReg({k:'well',id:S.sid,f:TODAY,h:hm(S.start),w:{sueno:Q[0][3][draft.sueno-1],cal:draft.cal,ene:draft.ene,dol:draft.dol,est:draft.est,ani:draft.ani,zonas:draft.zonas.join(', '),com:draft.com}});
+  toReg({k:'well',id:S.sid,f:TODAY,h:hm(S.start),w:{sueno:Q[0][3][draft.sueno-1].replace('-',' a ')+' h',cal:draft.cal,ene:draft.ene,dol:draft.dol,est:draft.est,ani:draft.ani,zonas:draft.zonas.join(', '),com:draft.com}});
   S.stage=null;warned=false;save();render();toast('¡A entrenar!')};
  if($('fin'))$('fin').onclick=()=>{const f=ex.length-nOk;if(f&&!warned){warned=true;$('ferr').textContent=`Te faltan cargar ${f} ejercicio${f>1?'s':''}. Si no los hiciste, podés finalizar igual.`;$('fin').textContent='Finalizar igual';return}
   S.lastDur=Date.now()-S.start;S.lastStart=S.start;S.lastEnd=Date.now();S.start=null;S.stage='rpe';rpe=0;save();render()};
@@ -344,7 +344,7 @@ function viewEnt(){
   S.log.unshift({u:S.user,fecha:TODAY,wk,day:S.day,min,rpe,hechos:nOk,tot:ex.length,ini,fin});
   const reg=S.reg[rk(S.day,wk)]||{},sr=[];
   ex.forEach((e,i)=>{const r=reg[i];if(!r||!r.sets.length)return;r.sets.forEach((q,n)=>sr.push([(e.b||'')+(e.l||''),nice(e.n),n+1,q.kg,q.r,q.rir,n===0?r.msg||'':'']))});
-  toReg({k:'ses',id:S.sid||(S.user+'-'+(S.lastStart||Date.now())),f:TODAY,meso:nice(a.meso),sem:weekLbl(a,wk)+(weekRange(a,wk)?' ('+weekRange(a,wk)+')':''),tipo,dia:d.d,ini,fin,min,rpe,hc:nOk,tot:ex.length,s:sr});
+  toReg({k:'ses',id:S.sid||(S.user+'-'+(S.lastStart||Date.now())),f:TODAY,meso:nice(a.meso),sem:weekLbl(a,wk)+(weekRange(a,wk)?' ('+weekRange(a,wk)+')':''),tipo,dia:d.d,ini,fin,min,rpe,hc:nOk+' de',tot:ex.length,s:sr});
   S.stage=null;save();render();toast('Sesión guardada y enviada a Alejandro')};
  if($('cp'))$('cp').onclick=async()=>{const L=S.log.find(l=>l.u===S.user&&l.wk===wk&&l.day===S.day);try{await navigator.clipboard.writeText(msgOf(L));toast('Resumen copiado')}catch(e){toast('No se pudo copiar')}};
  tick();
