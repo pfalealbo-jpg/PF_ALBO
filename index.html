@@ -120,6 +120,8 @@ nav button[aria-current=true]{color:var(--g2)}
 .vth i svg{width:14px;height:14px;margin-left:2px}
 .ex.act .open{cursor:pointer}
 .reg.nc{color:var(--mute)}
+.sets input.ask{background:#fff7d6;border-color:#e3b400}.sets input.ask::placeholder{color:#8a6d00;font-size:12px}
+.plan.ask{background:#fff7d6;border-radius:8px;padding:6px 8px;margin-top:6px}
 .lt{width:36px;height:36px;border-radius:10px;background:#141814;color:#fff;display:grid;place-items:center;font:italic 900 17px Archivo,sans-serif}
 .lt.p{background:transparent;color:var(--mute);border:1.5px dashed var(--line);font-size:13px}
 .open{background:none;border:0;padding:0;text-align:left;width:100%}
@@ -236,9 +238,10 @@ const TABS=[['ent','Entreno'],['plan','Mi plan'],['eval','Evaluación'],['hist',
 
 /* ===== Ingreso: cada plan viaja cifrado y solo se abre con el código del alumno ===== */
 const b64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
-async function abrir(code,nm){const r=await fetch('datos.json',{cache:'no-store'});const D=await r.json();if(nm)D.items=D.items.filter(i=>i.n===nm);const enc=new TextEncoder().encode(code);
- const base=await crypto.subtle.importKey('raw',enc,'PBKDF2',false,['deriveKey']);
- for(const it of D.items){const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(it.s),iterations:D.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+async function abrir(code,nm){const r=await fetch('datos.json',{cache:'no-store'});const D=await r.json();if(nm)D.items=D.items.filter(i=>i.n===nm);const tk=await tokOf(code),bases={};
+ /* k:2 = plan armado automáticamente desde la planilla, cifrado con el token del alumno; sin k = con el código */
+ const baseOf=async m=>bases[m]||(bases[m]=await crypto.subtle.importKey('raw',new TextEncoder().encode(m),'PBKDF2',false,['deriveKey']));
+ for(const it of D.items){const base=await baseOf(it.k===2?tk:code);const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(it.s),iterations:D.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
   try{const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(it.iv)},key,b64(it.ct));const a=JSON.parse(new TextDecoder().decode(pt));a.micros=a.micros||[];a.dias=a.dias||[];return a}catch(e){}}
  return null}
 function viewLogin(){
@@ -412,13 +415,17 @@ function playVid(u,t){const o=document.createElement('div');o.className='vpl';o.
  o.querySelector('h3').textContent=t;const close=()=>{o.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape')close()};
  o.querySelector('button').onclick=close;o.onclick=e=>{if(e.target===o)close()};document.addEventListener('keydown',k);document.body.append(o);o.querySelector('button').focus()}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('.vbtn,.vbtn2');if(!b)return;e.preventDefault();e.stopPropagation();playVid(b.dataset.vid,b.dataset.vt)});
+/* "?" en la planilla: en reps = anotá las repeticiones que hiciste; en RIR = anotá tu RIR; en kg = anotá el peso */
+function askTxt(ss){const r=ss.some(q=>q.rt==='?'),i=ss.some(q=>q.it==='?'),k=ss.some(q=>q.kt==='?');if(!r&&!i&&!k)return'';
+ const t=[k&&'los <b>kilos</b> que usaste',r&&'las <b>repeticiones</b> que hiciste',i&&'tu <b>RIR</b> (cuántas te quedaron en reserva)'].filter(Boolean);
+ return`<div class="plan ask">Donde dice ? anotá ${t.length>1?t.slice(0,-1).join(', ')+' y '+t[t.length-1]:t[0]}. Están marcados en amarillo.</div>`}
 function openEx(i){
  const a=me(),d=a.dias[S.day],e=d.ex[i],w=e.w[S.wk]||{},saved=regOf(i);
  let sets=saved?saved.sets.map(s=>({...s})):((w.s||[]).length?w.s.map(s=>({kg:String(s.kg||'').replace(',','.'),r:String(s.r||'').match(/^\d+/)?.[0]||'',rir:String(s.rir||'').match(/^\d+/)?.[0]||''})):[{kg:'',r:'',rir:''}]);
  const m=document.createElement('div');m.className='sheet';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label',nice(e.n));
- const draw=msg=>{m.innerHTML=`<div class="box"><div class="hd"><div><h2 style="font-size:22px">${esc(e.b+e.l)} · ${esc(nice(e.n))}</h2><div class="plan">Plan: ${(w.s||[]).length?(w.s||[]).map((q,k)=>`<span style="display:block">Serie ${k+1}: ${esc(sx(q))}</span>`).join(''):esc(presc(w))}</div>${(w.s||[]).some(q=>[q.kt,q.rt,q.it].includes('?'))?'<div class="plan"><b>Donde dice ? lo completás vos.</b></div>':''}${e.nota?`<div class="plan"><i>${esc(e.nota)}</i></div>`:''}</div><button class="x" data-a="close" aria-label="Cerrar">×</button></div>
+ const draw=msg=>{m.innerHTML=`<div class="box"><div class="hd"><div><h2 style="font-size:22px">${esc(e.b+e.l)} · ${esc(nice(e.n))}</h2><div class="plan">Plan: ${(w.s||[]).length?(w.s||[]).map((q,k)=>`<span style="display:block">Serie ${k+1}: ${esc(sx(q))}</span>`).join(''):esc(presc(w))}</div>${askTxt(w.s||[])}${e.nota?`<div class="plan"><i>${esc(e.nota)}</i></div>`:''}</div><button class="x" data-a="close" aria-label="Cerrar">×</button></div>
  ${vidH(e)}<div class="sets"><span class="h">SERIE</span><span class="h">KG</span><span class="h">REPS</span><span class="h">RIR</span><span></span>
- ${sets.map((s,k)=>`<span class="sn">${k+1}</span><input inputmode="decimal" data-k="${k}" data-f="kg" value="${esc(s.kg)}" placeholder="—" aria-label="Kilos serie ${k+1}"><input inputmode="numeric" data-k="${k}" data-f="r" value="${esc(s.r)}" class="${s.r===''?'empty':''}" aria-label="Repeticiones serie ${k+1}"><input inputmode="numeric" data-k="${k}" data-f="rir" value="${esc(s.rir)}" aria-label="RIR serie ${k+1}"><button class="del" data-a="del" data-k="${k}" aria-label="Borrar serie ${k+1}">×</button>`).join('')}</div>
+ ${sets.map((s,k)=>{const q=(w.s||[])[k]||{},aK=q.kt==='?',aR=q.rt==='?',aI=q.it==='?';return`<span class="sn">${k+1}</span><input inputmode="decimal" data-k="${k}" data-f="kg" value="${esc(s.kg)}" placeholder="${aK?'tus kg':'—'}" class="${aK&&s.kg===''?'ask':''}" aria-label="Kilos serie ${k+1}"><input inputmode="numeric" data-k="${k}" data-f="r" value="${esc(s.r)}" placeholder="${aR?'hiciste':''}" class="${s.r===''?(aR?'ask':'empty'):''}" aria-label="Repeticiones serie ${k+1}"><input inputmode="numeric" data-k="${k}" data-f="rir" value="${esc(s.rir)}" placeholder="${aI?'tu RIR':''}" class="${aI&&s.rir===''?'ask':''}" aria-label="RIR serie ${k+1}"><button class="del" data-a="del" data-k="${k}" aria-label="Borrar serie ${k+1}">×</button>`}).join('')}</div>
  <p class="note" style="text-align:left">Sin peso o por tiempo: dejá KG vacío. RIR = repeticiones que te quedaron en reserva.</p>
  <div class="two" style="margin-top:12px"><button class="btn sec" data-a="add">Agregar serie</button><button class="btn" data-a="save">Guardar</button></div>
  <label for="emsg" style="display:block;font-weight:600;margin-top:16px">Mensaje para Alejandro</label><textarea id="emsg" rows="2" placeholder="Ej: me molestó la rodilla en la última" style="margin-top:6px">${esc(msg)}</textarea></div>`};
@@ -510,6 +517,7 @@ let refreshing=false;
 async function refreshPlan(){if(refreshing||!S.user||!S.code||!S.at||S.start||S.stage)return;refreshing=true;
  try{const a=await abrir(S.code,S.at.n);if(a&&a.id===S.user&&JSON.stringify(a)!==JSON.stringify(S.at)){const nuevo=a.meso!==S.at.meso;S.at=a;if(nuevo){S.wk=curWeek(a);S.day=0}save();render();toast(nuevo?'Tenés un mesociclo nuevo':'Tu plan se actualizó')}}catch(e){}finally{refreshing=false}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshPlan()});
+setInterval(()=>{if(document.visibilityState==='visible')refreshPlan()},5*60*1000);
 function render(){if(!vidP)vidP=loadVid().then(()=>{if(S.at)render()});
  if(!S.user)return viewLogin();
  const a=me();if(!a||a.id!==S.user||!S.tok){S.user=null;S.at=null;save();return viewLogin()}

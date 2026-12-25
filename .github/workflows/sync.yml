@@ -1,0 +1,34 @@
+name: Actualizar planes desde las planillas
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency: sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q cryptography openpyxl
+      - name: Leer planillas y armar los planes
+        env:
+          SCRIPT_URL: https://script.google.com/macros/s/AKfycby70RGeb-_psfQYR-VnDivqQOiychazNFxL88g9g0RS4JfXlKRnkEsLASBhwesrUpS7bQ/exec
+          SYNC_KEY: ${{ secrets.SYNC_KEY }}
+        run: python tools/sync.py
+      - name: Publicar si hubo cambios
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- datos.json plan.sha; then echo "Sin cambios"; exit 0; fi
+          git config user.name "pf-albo-sync"
+          git config user.email "actions@users.noreply.github.com"
+          git add datos.json plan.sha
+          git commit -m "Planes actualizados desde las planillas"
+          git push
+          gh api -X POST repos/${{ github.repository }}/pages/builds || true
