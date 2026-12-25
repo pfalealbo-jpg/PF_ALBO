@@ -331,7 +331,7 @@ function viewEnt(){
  const inner=`${weeksH(a,busy)}<div class="dcards" role="group" aria-label="Día">${a.dias.map((x,i)=>`<button class="t-${esc(tipo)}" data-day="${i}" aria-pressed="${S.day===i}"${busy?' disabled':''}><b>${esc(x.d)}</b><span>${weekLbl(a,wk)}</span><small>${esc(tipo)}</small>${doneDay(i,wk)?'<span class="ok">✓</span>':''}</button>`).join('')}</div>
  ${busy?'<p class="note" style="margin:-4px 0 10px">Terminá la sesión en curso para cambiar de semana o de día.</p>':''}${top}${ecH}
  <div class="card"><div class="row"><span class="tbadge t-${esc(tipo)}">${esc(tipo||'semana')}</span><span class="mute">${nOk}/${ex.length} cargados</span></div>
- <div class="hint">Los ejercicios de cada bloque van seguidos (A, B, C) y después descansás <b>2'30" a 3'</b>. Tocá cada uno y anotá kilos, repeticiones y RIR de cada serie.</div>${actH}${exH}</div>
+ <div class="hint">Los ejercicios de cada bloque van seguidos (A, B, C) y después descansás <b>${esc((d.pausa||'2\'30" - 3\'').replace(/\s*-\s*/,' a '))}</b>. Tocá cada uno y anotá kilos, repeticiones y RIR de cada serie.</div>${actH}${exH}</div>
  <p class="note">${esc(nice(a.meso))} · plan armado por Alejandro Albo, Lic. en Alto Rendimiento Deportivo</p>`;
  shell(inner,hello);
  const $=id=>document.getElementById(id);
