@@ -28,11 +28,10 @@ def num_or_text(v):
     if s in ('?', '-', 'x', '$', '*$'):
         return ''
     s = s.replace('?', '').strip()
-    s = re.sub(r'\s*c/\s?[a-zA-Z]+\.?$', '', s)
-    s = re.sub(r'\s*(kg|k|R|r|reps|seg|s)\.?$', '', s)
+    s = re.sub(r'(?<=\d)\s*(kg|k|R|r)\.?$', '', s)
     if len(re.findall(r'[A-Za-zÁÉÍÓÚáéíóúñ]', s)) >= 3:
         return ''
-    return s.replace('.', ',') if re.fullmatch(r'\d+\.\d+', s) else s
+    return s.replace(',', '.') if re.fullmatch(r'\d+[.,]\d+', s) else s
 
 
 FMT = {}
@@ -133,6 +132,9 @@ def parse_sheet(ws):
                 v = g(hr, c)
                 if isinstance(v, datetime.datetime):
                     fecha = v.date().isoformat()
+                elif isinstance(v, str) and re.match(r'\d{1,2}/\d{1,2}/\d{2,4}\b', v.strip()):
+                    d_, m_, y_ = map(int, re.match(r'(\d{1,2})/(\d{1,2})/(\d{2,4})', v.strip()).groups())
+                    fecha = datetime.date(y_ + 2000 if y_ < 100 else y_, m_, d_).isoformat()
                 elif isinstance(v, str) and v.strip() and v.strip().upper() != 'FECHA':
                     nota = v.strip()
             micros.append({'c0': c0, 'tipo': (m.group(1).strip().lower() if m else ''), 'fecha': fecha, 'nota': nota})
