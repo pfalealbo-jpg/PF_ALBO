@@ -244,7 +244,7 @@ async function abrir(code,nm){const r=await fetch('datos.json',{cache:'no-store'
 function viewLogin(){
  root.innerHTML=`<div class="login"><img src="logo.jpg" alt="PF ALBO Entrenamiento"><h1>Tu entrenamiento, semana a semana</h1><p>Plan del día, cargas de cada serie y registro para tu entrenador.</p>
  <form id="lf"><label for="ln">Apellido y nombre</label><select id="ln"><option value="">Cargando alumnos…</option></select><label for="lc">Tu código de acceso</label><input id="lc" class="pin" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="••••••">
- <p class="err" id="le"></p><button class="btn" type="submit" id="lb">Entrar</button><p class="note">El código te lo pasa Alejandro por WhatsApp. Para tenerla como app: Compartir → Agregar a inicio.</p></form></div>`;
+ <p class="err" id="le">${S.relogin?'Actualizamos la app: entrá una vez más con tu código para ver tu plan nuevo.':''}</p><button class="btn" type="submit" id="lb">Entrar</button><p class="note">El código te lo pasa Alejandro por WhatsApp. Para tenerla como app: Compartir → Agregar a inicio.</p></form></div>`;
  document.getElementById('lf').addEventListener('submit',async e=>{e.preventDefault();const er=document.getElementById('le'),bt=document.getElementById('lb');
   const nm=document.getElementById('ln').value;if(!nm){er.textContent='Elegí tu apellido y nombre';return}
   const c=document.getElementById('lc').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==6){er.textContent='El código tiene 6 caracteres';return}
@@ -252,8 +252,8 @@ function viewLogin(){
   try{a=await abrir(c,nm)}catch(x){er.textContent='No se pudo cargar el plan. Revisá la conexión.';bt.disabled=false;bt.textContent='Entrar';return}
   bt.disabled=false;bt.textContent='Entrar';
   if(!a){er.textContent='El código no coincide con el alumno elegido';return}
-  if(S.user!==a.id){S.wk=null;S.day=0}
-  S.user=a.id;S.at=a;S.lastName=nm;S.tok=await tokOf(c);S.tab='ent';if(S.wk==null)S.wk=curWeek(a);save();render()});
+  S.wk=curWeek(a);S.day=0;S.relogin=0;
+  S.user=a.id;S.at=a;S.lastName=nm;S.code=c;S.tok=await tokOf(c);S.tab='ent';save();render()});
  fetch('datos.json',{cache:'no-store'}).then(r=>r.json()).then(D=>{const sel=document.getElementById('ln');if(!sel)return;
   const ns=[...new Set(D.items.map(i=>i.n).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'es'));
   sel.innerHTML='<option value="">Elegí tu apellido y nombre</option>'+ns.map(n=>`<option${n===S.lastName?' selected':''}>${esc(n)}</option>`).join('')}).catch(()=>{const sel=document.getElementById('ln');if(sel)sel.innerHTML='<option value="">No se pudo cargar la lista</option>'});
@@ -263,7 +263,7 @@ function viewLogin(){
 function shell(inner,hello){
  root.innerHTML=`<div class="app"><header><div class="top"><img src="marca.jpg" alt="PF ALBO Entrenamiento"><button class="out" id="out">Salir</button></div><div class="hello">${lines}${hello}</div></header><main>${inner}</main></div>
  <nav><div>${TABS.map(([k,l])=>`<button data-tab="${k}" aria-current="${S.tab===k}">${ICON[k]}${l}</button>`).join('')}</div></nav>`;
- document.getElementById('out').onclick=()=>{S.user=null;S.at=null;S.tok=null;save();render()};
+ document.getElementById('out').onclick=()=>{S.user=null;S.at=null;S.tok=null;S.code=null;save();render()};
  root.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;save();render();scrollTo(0,0)});
 }
 const weekLbl=(a,i)=>'Semana '+(i+1);
@@ -504,14 +504,20 @@ function viewHist(){
 }
 
 let vidP=null;
+/* Cada vez que se abre la app vuelve a leer datos.json: si Alejandro actualizó el plan, se ve al instante */
+let refreshing=false;
+async function refreshPlan(){if(refreshing||!S.user||!S.code||!S.at||S.start||S.stage)return;refreshing=true;
+ try{const a=await abrir(S.code,S.at.n);if(a&&a.id===S.user&&JSON.stringify(a)!==JSON.stringify(S.at)){const nuevo=a.meso!==S.at.meso;S.at=a;if(nuevo){S.wk=curWeek(a);S.day=0}save();render();toast(nuevo?'Tenés un mesociclo nuevo':'Tu plan se actualizó')}}catch(e){}finally{refreshing=false}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshPlan()});
 function render(){if(!vidP)vidP=loadVid().then(()=>{if(S.at)render()});
  if(!S.user)return viewLogin();
  const a=me();if(!a||a.id!==S.user||!S.tok){S.user=null;S.at=null;save();return viewLogin()}
+ if(!S.code){S.user=null;S.at=null;S.tok=null;S.relogin=1;save();return viewLogin()}
  flushSheet();
  if(!(a.dias||[]).length&&(S.tab==='ent'||S.tab==='plan'))return viewPrep();
  ({ent:viewEnt,plan:viewPlan,eval:viewEval,hist:viewHist}[S.tab]||viewEnt)();
 }
-render();
+render();refreshPlan();
 }
 </script>
 </body>
