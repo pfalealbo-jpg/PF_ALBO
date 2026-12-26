@@ -495,7 +495,7 @@ function viewPlan(){
  <div class="card"><h2 style="font-size:24px;margin-bottom:4px">Cómo progresa tu ${esc(d.d.toLowerCase())}</h2><p class="mute" style="margin:0 0 10px">Cada columna es una semana. Resaltada, la actual.</p>
  <div class="chips" style="margin-bottom:10px">${a.micros.map((m,i)=>`<span class="tbadge t-${esc(m.tipo)}">S${i+1} ${esc(m.tipo)}</span>`).join('')}</div>
  <div class="scroll"><table class="ptab"><thead><tr><th>Ejercicio</th>${a.micros.map((m,i)=>`<th>S${i+1}</th>`).join('')}</tr></thead><tbody>
- ${d.ex.map(e=>`<tr><td><b>${esc(e.b+e.l)} ${esc(nice(e.n))}</b></td>${a.micros.map((m,i)=>{const w=e.w[i]||{};return`<td class="${i===cw?'cur':''}">${(w.s||[]).length?w.s.map(s=>esc(sx(s))).join('<br>'):esc(w.nota||'—')}</td>`}).join('')}</tr>`).join('')}
+ ${(()=>{let lb=null,ll='';return d.ex.map(e=>{if(e.b!==lb){lb=e.b;ll=''}if(e.l)ll=e.l;return Object.assign({},e,{L:e.l||ll})})})().map(e=>`<tr><td><b>${esc((e.b||'')+e.L)} ${esc(nice(e.n))}</b></td>${a.micros.map((m,i)=>{const w=e.w[i]||{};return`<td class="${i===cw?'cur':''}">${(w.s||[]).length?w.s.map(s=>esc(sx(s))).join('<br>'):esc(w.nota||'—')}</td>`}).join('')}</tr>`).join('')}
  </tbody></table></div></div>
  <div class="card"><h3 style="font-size:20px">Las semanas del mesociclo</h3><p class="mute" style="margin:6px 0 0"><b>Ajuste</b>: volvés a tomar la técnica y las cargas. <b>Carga</b>: subimos el volumen. <b>Impacto</b>: la semana más exigente. <b>Descarga</b>: bajamos para que el cuerpo asimile.</p></div>`;
  shell(inner,hello);
