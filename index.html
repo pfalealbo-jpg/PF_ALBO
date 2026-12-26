@@ -191,6 +191,9 @@ textarea,input,select{font:inherit;font-size:16px;width:100%;border:2px solid va
 .ptab th,.ptab td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .ptab th{font-size:12.5px;color:var(--mute);font-weight:700;white-space:nowrap}
 .ptab td.cur{background:var(--soft)}
+.ptab tr.mrow td{border-bottom:0;padding:2px 6px;font-size:12.5px;white-space:nowrap}.ptab tr.mrow td:first-child{color:var(--mute);font-weight:700;white-space:normal}.ptab tr.mlast td{border-bottom:1px solid var(--line);padding-bottom:9px}
+.ptab .sl{display:block;white-space:nowrap;font-size:12.5px;line-height:1.55}.ptab td:first-child,.ptab th:first-child{min-width:112px;max-width:130px;position:sticky;left:0;background:var(--card);z-index:1}
+.mdone{color:var(--g2);font-weight:700}.mplan{color:var(--mute)}
 .ptab td b{display:block;font-size:13.5px}
 .scroll{overflow-x:auto}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
@@ -488,14 +491,29 @@ function tick(){const c=document.getElementById('clk');if(!c||!S.start)return;co
 setInterval(tick,1000);
 
 /* ===== Mi plan: progresión semana a semana del día elegido ===== */
+/* Métricas por ejercicio y semana: con lo que cargó el alumno o, si todavía no cargó, con lo planificado.
+   1RM estimado con la última serie del día: repeticiones máximas = reps + RIR, y la tabla de % de abajo. */
+const RM_PCT={1:100,2:95,3:93,4:90,5:87,6:85,7:83,8:80,9:77,10:75,11:72,12:70};
+const nf=(v,d=0)=>v==null||!isFinite(v)?'—':v.toLocaleString('es-AR',{minimumFractionDigits:0,maximumFractionDigits:d});
+function metr(e,i,wk){const w=e.w[wk]||{};if(isTimed(w))return null;
+ const r=(S.reg[rk(S.day,wk)]||{})[i],done=!!(r&&r.sets&&r.sets.length);
+ const src=done?r.sets:(w.s||[]).map(q=>({kg:q.kt==='?'?'':q.kg,r:q.rt==='?'?'':q.r,rir:q.it==='?'?'':q.rir}));
+ const ss=src.map(q=>({kg:parseFloat(num0(q.kg)),r:parseFloat(num0(q.r)),rir:parseFloat(num0(q.rir))})).filter(q=>q.r>0);
+ if(!ss.length)return{done,vol:null};
+ const vol=ss.reduce((a,q)=>a+q.r,0),wk_=ss.filter(q=>q.kg>0);
+ const ton=wk_.length===ss.length?ss.reduce((a,q)=>a+q.kg*q.r,0):null,pm=ton!=null?ton/vol:null;
+ const l=wk_[wk_.length-1];let rm=null;if(l&&!isNaN(l.rir)){const p=RM_PCT[l.r+l.rir];if(p)rm=l.kg/(p/100)}
+ return{done,vol,ton,pm,rm,imr:pm!=null&&rm?pm/rm*100:null}}
+const MROWS=[['Volumen','vol',m=>nf(m.vol)+' reps'],['Tonelaje','ton',m=>nf(m.ton)+' kg'],['Peso medio','pm',m=>nf(m.pm,1)+' kg'],['Intensidad media','imr',m=>nf(m.imr)+' %'],['1RM estimado','rm',m=>nf(m.rm,1)+' kg']];
 function viewPlan(){
  const a=me(),d=a.dias[S.day]||a.dias[0],cw=curWeek(a);
  const hello=`<p>${esc(a.n)} · ${a.micros.length} semanas</p><h1>${esc(nice(a.meso))}</h1>`;
  const inner=`<div class="days" role="group" aria-label="Día">${a.dias.map((x,i)=>`<button data-day="${i}" aria-pressed="${S.day===i}">${esc(x.d)}</button>`).join('')}</div>
- <div class="card"><h2 style="font-size:24px;margin-bottom:4px">Cómo progresa tu ${esc(d.d.toLowerCase())}</h2><p class="mute" style="margin:0 0 10px">Cada columna es una semana. Resaltada, la actual.</p>
+ <div class="card"><h2 style="font-size:24px;margin-bottom:4px">Cómo progresa tu ${esc(d.d.toLowerCase())}</h2><p class="mute" style="margin:0 0 10px">Cada columna es una semana. Resaltada, la actual. Debajo de cada ejercicio, sus números: <span class="mdone">en verde, con lo que cargaste</span>; <span class="mplan">en gris, con lo planificado</span>. Deslizá la tabla para ver todas las semanas.</p>
  <div class="chips" style="margin-bottom:10px">${a.micros.map((m,i)=>`<span class="tbadge t-${esc(m.tipo)}">S${i+1} ${esc(m.tipo)}</span>`).join('')}</div>
  <div class="scroll"><table class="ptab"><thead><tr><th>Ejercicio</th>${a.micros.map((m,i)=>`<th>S${i+1}</th>`).join('')}</tr></thead><tbody>
- ${(()=>{let lb=null,ll='';return d.ex.map(e=>{if(e.b!==lb){lb=e.b;ll=''}if(e.l)ll=e.l;return Object.assign({},e,{L:e.l||ll})})})().map(e=>`<tr><td><b>${esc((e.b||'')+e.L)} ${esc(nice(e.n))}</b></td>${a.micros.map((m,i)=>{const w=e.w[i]||{};return`<td class="${i===cw?'cur':''}">${(w.s||[]).length?w.s.map(s=>esc(sx(s))).join('<br>'):esc(w.nota||'—')}</td>`}).join('')}</tr>`).join('')}
+ ${(()=>{let lb=null,ll='';return d.ex.map(e=>{if(e.b!==lb){lb=e.b;ll=''}if(e.l)ll=e.l;return Object.assign({},e,{L:e.l||ll,I:d.ex.indexOf(e)})})})().map(e=>{const ms=a.micros.map((m,i)=>metr(e,e.I,i)),has=ms.some(m=>m&&m.vol!=null);return`<tr><td><b>${esc((e.b||'')+e.L)} ${esc(nice(e.n))}</b></td>${a.micros.map((m,i)=>{const w=e.w[i]||{};return`<td class="${i===cw?'cur':''}">${(w.s||[]).length?w.s.map(s=>`<span class="sl">${esc(sx(s))}</span>`).join(''):esc(w.nota||'—')}</td>`}).join('')}</tr>`+
+  (has?MROWS.map(([lb,k,f],j)=>`<tr class="mrow${j===MROWS.length-1?' mlast':''}"><td>${lb}</td>${ms.map((m,i)=>`<td class="${i===cw?'cur ':''}${m&&m.done?'mdone':'mplan'}">${m&&m[k]!=null?f(m):'—'}</td>`).join('')}</tr>`).join(''):'')}).join('')}
  </tbody></table></div></div>
  <div class="card"><h3 style="font-size:20px">Las semanas del mesociclo</h3><p class="mute" style="margin:6px 0 0"><b>Ajuste</b>: volvés a tomar la técnica y las cargas. <b>Carga</b>: subimos el volumen. <b>Impacto</b>: la semana más exigente. <b>Descarga</b>: bajamos para que el cuerpo asimile.</p></div>`;
  shell(inner,hello);
