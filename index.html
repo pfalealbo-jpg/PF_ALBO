@@ -598,7 +598,15 @@ async function refreshPlan(){if(refreshing||!S.user||!S.code||!S.at||S.start||S.
  try{let a=await livePlan();if(a)S.liveAt=Date.now();
   else if(!(S.liveAt&&Date.now()-S.liveAt<30*60*1000))a=await abrir(S.code,S.at.n);
   if(a&&a.id===S.user&&canonJ(a)!==canonJ(S.at)){const nuevo=a.meso!==S.at.meso;S.at=a;if(nuevo){S.wk=curWeek(a);S.day=0}save();render();toast(nuevo?'Tenés un mesociclo nuevo':'Tu plan se actualizó')}else if(a)save()}catch(e){}finally{refreshing=false}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshPlan()});
+/* Versión nueva de la app: compara el código publicado con el que está corriendo y se recarga sola,
+   pero nunca en medio de un entrenamiento, con una ventana abierta o mientras escribe (todo queda guardado igual). */
+const appCode=html=>{const m=String(html).match(/<script>([\s\S]*?)<\/script>/);return m?m[1]:''};
+const ownCode=(()=>{const sc=[...document.scripts].find(x=>!x.src);return sc?sc.textContent:''})();
+let newVer=false;
+async function checkVersion(){if(!newVer){try{const r=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'});if(r.ok){const c=appCode(await r.text());if(c&&ownCode&&c!==ownCode)newVer=true}}catch(e){}}
+ if(newVer&&!S.start&&!S.stage&&!document.querySelector('.sheet,dialog[open]')&&!(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){save();location.replace(location.pathname+'?v='+Date.now())}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refreshPlan();checkVersion()}});
+setInterval(()=>{if(document.visibilityState==='visible')checkVersion()},90*1000);setTimeout(checkVersion,4000);
 setInterval(()=>{if(document.visibilityState==='visible')refreshPlan()},2*60*1000);
 function render(){if(!vidP)vidP=loadVid().then(()=>{if(S.at)render()});
  if(!S.user)return viewLogin();
