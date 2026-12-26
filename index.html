@@ -298,7 +298,7 @@ let draft=null,rpe=0,warned=false;
 
 function regOf(i){return(S.reg[rk(S.day,S.wk)]||{})[i]}
 /* Qué hay que completar en cada serie: reps siempre; kg si el plan tiene peso (o "?"); RIR si el plan tiene RIR (o "?") */
-const reqOf=w=>{const ss=(w&&w.s)||[];return{k:ss.some(q=>(q.kg!==''&&q.kg!=null)||q.kt==='?'),i:ss.some(q=>(q.rir!==''&&q.rir!=null)||q.it==='?')}};
+const reqOf=w=>{const ss=(w&&w.s)||[];return{k:ss.some(q=>(q.kg!==''&&q.kg!=null)||q.kt==='?'||!!q.ck),i:ss.some(q=>(q.rir!==''&&q.rir!=null)||q.it==='?')}};
 const blank=v=>v===''||v==null;
 /* Ejercicio por tiempo: la planilla trae "20 seg." en vez de repeticiones y sin kilos */
 const isTimed=w=>{const ss=(w&&w.s)||[];return!!ss.length&&ss.every(q=>blank(q.r)&&blank(q.kg)&&q.kt!=='?'&&/seg|min|["″']/i.test(q.rt||''))};
@@ -501,7 +501,7 @@ function metr(e,i,wk){const w=e.w[wk]||{};if(isTimed(w))return null;
  const ss=src.map(q=>({kg:parseFloat(num0(q.kg)),r:parseFloat(num0(q.r)),rir:parseFloat(num0(q.rir))})).filter(q=>q.r>0);
  if(!ss.length)return{done,vol:null};
  const vol=ss.reduce((a,q)=>a+q.r,0),wk_=ss.filter(q=>q.kg>0);
- const ton=wk_.length===ss.length?ss.reduce((a,q)=>a+q.kg*q.r,0):null,pm=ton!=null?ton/vol:null;
+ const ton=wk_.length?wk_.reduce((a,q)=>a+q.kg*q.r,0):null,pm=ton!=null?ton/wk_.reduce((a,q)=>a+q.r,0):null;
  const l=wk_[wk_.length-1];let rm=null;if(l&&!isNaN(l.rir)){const p=RM_PCT[l.r+l.rir];if(p)rm=l.kg/(p/100)}
  return{done,vol,ton,pm,rm,imr:pm!=null&&rm?pm/rm*100:null}}
 const MROWS=[['Volumen','vol',m=>nf(m.vol)+' reps'],['Tonelaje','ton',m=>nf(m.ton)+' kg'],['Peso medio','pm',m=>nf(m.pm,1)+' kg'],['Intensidad media','imr',m=>nf(m.imr)+' %'],['1RM estimado','rm',m=>nf(m.rm,1)+' kg']];
