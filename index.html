@@ -464,7 +464,7 @@ const num0=v=>String(v??'').replace(',','.').match(/^\d+(\.\d+)?/)?.[0]||'';
 function openEx(i){
  const a=me(),d=a.dias[S.day],e=d.ex[i],w=e.w[S.wk]||{},saved=regOf(i),ps=w.s||[];
  const sets=saved&&saved.sets.length?saved.sets:(ps.length?ps.map(q=>({kg:q.kt==='?'?'':num0(q.kg),r:q.rt==='?'?'':(String(q.r||'').match(/^\d+/)?.[0]||''),rir:q.it==='?'?'':(String(q.rir||'').match(/^\d+/)?.[0]||'')})):[{kg:'',r:'',rir:''}]);
- openSheet({title:`${e.b||''}${e.l||''} · ${nice(e.n)}`,plan:planLine(ps,presc(w)),extra:askTxt(ps)+(e.nota?`<div class="plan"><i>${esc(e.nota)}</i></div>`:''),video:vidH(e),ps,sets,rq:reqOf(w),msg:saved?saved.msg||'':'',
+ openSheet({title:`${e.b||''}${e.l||''} · ${nice(e.n)}`,plan:planLine(ps,presc(w)),extra:askTxt(ps)+(e.nota?`<div class="plan"><i>${esc(e.nota)}</i></div>`:''),ps,sets,rq:reqOf(w),msg:saved?saved.msg||'':'',
   onSave:(ss,msg,ok)=>{toSheet(e,w,ss);sendMsg(nice(e.n),msg,saved&&saved.msg);const k=rk(S.day,S.wk);S.reg[k]=S.reg[k]||{};S.reg[k][i]={sets:ss,msg};save();render();toast(ok?'Ejercicio cargado ✓':'Guardado, te faltan datos')}})}
 /* Activación: con carga se abre la misma ventana; sin carga se tilda */
 const LOAD_STRONG=/(\bkg\b|mancuern|barra|\bMB\b|pesa|trap ?bar|landmine|kettlebell|disco)/i,LOAD_LIFT=/(arranque|cargada|tiempo de|env[ií]on|push press|thruster|peso muerto|sentadilla|hip thrust|swing)/i;
@@ -476,7 +476,7 @@ function actInfo(x,ns){const m=x.match(/^(.*?)\s*x\s?((?:\d|RIR)[\s\S]*)$/i),nm=
 function openAct(n){
  const a=me(),d=a.dias[S.day],act=(d.ec.sec||[]).find(isAct),x=act.i[n],ns=(act.t.match(/\d+/)||[''])[0],inf=actInfo(x,ns);
  const k=rk(S.day,S.wk),saved=(S.reg[k]||{})['a'+n],ps=inf.reps.map(r=>({r,kt:'?'}));
- openSheet({title:`Activación ${n+1} · ${inf.nm}`,plan:(ns?ns+'× ':'')+inf.rp,video:(()=>{const u=vidTxt(x);return u?vidH({n:ecKey(x)}):''})(),ps,
+ openSheet({title:`Activación ${n+1} · ${inf.nm}`,plan:(ns?ns+'× ':'')+inf.rp,ps,
   sets:saved&&saved.sets&&saved.sets.length?saved.sets:inf.reps.map(r=>({r,kg:'',rir:''})),rq:{k:true,i:false},msg:saved?saved.msg||'':'',
   onSave:(ss,msg,ok)=>{sendMsg('Activación '+(n+1)+' · '+inf.nm,msg,saved&&saved.msg);S.reg[k]=S.reg[k]||{};S.reg[k]['a'+n]={tick:ok?1:0,sets:ss,msg};save();render();toast(ok?'Activación cargada ✓':'Guardado, te faltan datos')}})}
 function tick(){const c=document.getElementById('clk');if(!c||!S.start)return;const s=Math.floor((Date.now()-S.start)/1000);c.textContent=`${s>=3600?Math.floor(s/3600)+':':''}${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
