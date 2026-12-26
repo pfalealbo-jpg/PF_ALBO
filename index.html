@@ -397,9 +397,10 @@ function msgOf(L){const a=me(),d=a.dias[L.day],W=S.wlog.find(w=>w.u===S.user&&w.
 let VID={};
 const vkey=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 async function loadVid(){try{const r=await fetch('videos.json',{cache:'no-store'});const j=await r.json();const v=j.videos||j;VID={};for(const k in v){const u=String(v[k]||'').trim();if(/^https:\/\//.test(u)||/^videos\/[\w-]+\.mp4(\?v=\d+)?$/.test(u))VID[vkey(k)]=u}}catch(e){VID={}}}
-const vidOf=e=>VID[vkey(e.n)]||VID[vkey(ecKey(e.n))]||VID[vkey(String(e.n||'').replace(/\s+con\s+(MB|mancuernas?|disco)\s+[\d.,]+\s*kg.*$/i,''))]||'';
+const noKg=t=>ecKey(String(t||'').replace(/\s*\([^)]*kg[^)]*\)/gi,'').trim());
+const vidOf=e=>VID[vkey(e.n)]||VID[vkey(ecKey(e.n))]||VID[vkey(noKg(e.n))]||VID[vkey(String(e.n||'').replace(/\s+con\s+(MB|mancuernas?|disco)\s+[\d.,]+\s*kg.*$/i,''))]||'';
 const ecKey=t=>String(t||'').replace(/\s*\(\d+\s*series?\)\s*$/i,'').replace(/\s+x\s?(\d|RIR).*$/i,'').trim();
-const vidTxt=t=>VID[vkey(t)]||VID[vkey(ecKey(t))]||'';
+const vidTxt=t=>VID[vkey(t)]||VID[vkey(ecKey(t))]||VID[vkey(noKg(t))]||'';
 function embedOf(u){let m;
  if(m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/))return'https://www.youtube-nocookie.com/embed/'+m[1]+'?rel=0&playsinline=1';
  if(m=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{10,})/))return'https://drive.google.com/file/d/'+m[1]+'/preview';
