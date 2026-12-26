@@ -334,7 +334,7 @@ function viewEnt(){
  const ecH=ec?`<details class="card ec"${S.start?'':' open'}><summary>Entrada en calor</summary>${(ec.pre||[]).map(x=>`<p>${esc(x)}</p>`).join('')}${(ec.sec||[]).filter(s=>!isAct(s)).map(s=>`<h4>${esc(s.t)}${vbtn(s.t)}</h4><ol>${s.i.map(x=>`<li>${esc(x)}${vbtn(x)}</li>`).join('')}</ol>`).join('')}${(ec.post||[]).length?`<p>Al terminar: ${esc(ec.post.join(' ').toLowerCase())}</p>`:''}</details>`:'';
  const act=ec?(ec.sec||[]).find(isAct):null,ns=act?(act.t.match(/\d+/)||[''])[0]:'',ar=S.reg[rk(S.day,wk)]||{};
  const actH=act?`<div class="bh">${esc(act.t)}</div>`+act.i.map((x,n)=>{const inf=actInfo(x,ns),r=ar['a'+n],ok=!!(r&&r.tick),part=!ok&&r&&r.sets&&r.sets.length;
-  const st=inf.load?(ok?`<div class="reg ok">✓ ${r.sets.map(q=>(q.kg?fmtN(q.kg)+'×':'')+q.r).join(' · ')}${r.msg?' · con mensaje':''}</div>`:part?'<div class="reg">Faltan datos en alguna serie</div>':'<div class="reg">Tocá para cargar tus series</div>'):`<div class="reg${ok?' ok':' nc'}">${ok?'✓ Hecho':'Sin carga · tocá para tildar'}</div>`;
+  const st=inf.load?(ok?`<div class="reg ok">✓ ${r.sets.map(q=>(q.kg?fmtN(q.kg)+'×':'')+q.r+(inf.timed?'″':'')).join(' · ')}${r.msg?' · con mensaje':''}</div>`:part?'<div class="reg">Faltan datos en alguna serie</div>':'<div class="reg">Tocá para cargar tus series</div>'):`<div class="reg${ok?' ok':' nc'}">${ok?'✓ Hecho':'Sin carga · tocá para tildar'}</div>`;
   return`<div class="ex act${ok?' done':''}"><div class="lc"><b class="lt">${n+1}</b>${vth(vidTxt(x),ecKey(x))}</div><button class="open" data-act="${n}" data-load="${inf.load?1:''}" aria-pressed="${ok}"><div class="n">${esc(inf.nm)}</div><div class="d">${esc((ns?ns+' × ':'')+inf.rp)}</div>${st}</button><span class="chk" aria-hidden="true">✓</span></div>`}).join(''):'';
  let lastB=null,lastL='';
  const exH=ex.map((e,i)=>{const w=e.w[wk]||{},r=regOf(i),ok=exOk(i);let h='';
@@ -446,8 +446,8 @@ function openSheet(c){
  const inp=(x,k,f,lbl,mode)=>{const q=ps[k]||{},ask=(f==='kg'&&q.kt==='?')||(f==='r'&&q.rt==='?')||(f==='rir'&&q.it==='?');const empty=blank(x[f]);
   return`<input inputmode="${mode}" data-k="${k}" data-f="${f}" value="${esc(x[f]??'')}" placeholder="${f==='kg'?'kg':f==='r'?(tm?'seg':'reps'):'RIR'}" class="${empty&&(need(f)||ask)?'ask':''}" aria-label="${lbl} serie ${k+1}">`};
  const draw=msg=>{m.innerHTML=`<div class="box"><div class="hd"><div><h2 style="font-size:22px">${esc(c.title)}</h2><div class="plan">Plan: ${esc(c.plan)}</div>${c.extra||''}</div><button class="x" data-a="close" aria-label="Cerrar">×</button></div>
- ${c.video||''}<div class="sets${tm?' tm':''}"><span class="h">SERIE</span><span class="h">${tm?'SEG.':'REPS'}</span>${tm?'':'<span class="h">PESO KG</span>'}<span class="h">RIR</span><span></span>
- ${sets.map((x,k)=>`<span class="sn">${k+1}</span>${inp(x,k,'r',tm?'Segundos':'Repeticiones','numeric')}${tm?'':inp(x,k,'kg','Kilos','decimal')}${inp(x,k,'rir','RIR','numeric')}<button class="del" data-a="del" data-k="${k}" aria-label="Borrar serie ${k+1}">${trash}</button>`).join('')}</div>
+ ${c.video||''}<div class="sets${tm&&!rq.k?' tm':''}"><span class="h">SERIE</span><span class="h">${tm?'SEG.':'REPS'}</span>${tm&&!rq.k?'':'<span class="h">PESO KG</span>'}<span class="h">RIR</span><span></span>
+ ${sets.map((x,k)=>`<span class="sn">${k+1}</span>${inp(x,k,'r',tm?'Segundos':'Repeticiones','numeric')}${tm&&!rq.k?'':inp(x,k,'kg','Kilos','decimal')}${inp(x,k,'rir','RIR','numeric')}<button class="del" data-a="del" data-k="${k}" aria-label="Borrar serie ${k+1}">${trash}</button>`).join('')}</div>
  <p class="sw${miss()?'':' ok'}" id="sw">${warn()}</p>
  <div class="two" style="margin-top:12px"><button class="btn add" data-a="add">Agregar serie</button><button class="btn" data-a="save">Guardar</button></div>
  <div class="mbox"><label for="emsg">Mensaje al entrenador</label><textarea id="emsg" rows="3" placeholder="Escribí tu mensaje">${esc(msg)}</textarea></div></div>`};
@@ -470,17 +470,18 @@ function openEx(i){
  openSheet({title:`${e.b||''}${e.l||''} · ${nice(e.n)}`,plan:planLine(ps,presc(w)),extra:askTxt(ps)+(e.nota?`<div class="plan"><i>${esc(e.nota)}</i></div>`:''),ps,sets,rq:reqOf(w),timed:isTimed(w),msg:saved?saved.msg||'':'',
   onSave:(ss,msg,ok)=>{toSheet(e,w,ss);sendMsg(nice(e.n),msg,saved&&saved.msg);const k=rk(S.day,S.wk);S.reg[k]=S.reg[k]||{};S.reg[k][i]={sets:ss,msg};save();render();toast(ok?'Ejercicio cargado ✓':'Guardado, te faltan datos')}})}
 /* Activación: con carga se abre la misma ventana; sin carga se tilda */
-const LOAD_STRONG=/(\bkg\b|mancuern|barra|\bMB\b|pesa|trap ?bar|landmine|kettlebell|disco)/i,LOAD_LIFT=/(arranque|cargada|tiempo de|env[ií]on|push press|thruster|peso muerto|sentadilla|hip thrust|swing)/i;
+/* Lleva carga todo lo que use un elemento con peso; peso corporal, banda o cinta no */
+const LOAD_STRONG=/(\bkg\b|mancuern|barra|\bMB\b|pelota medicinal|pesa|trap ?bar|landmine|kettlebell|disco|polea|core ?bag|con carga|trineo|lastre|chaleco|sand ?bag|\bremo\b|granjero|lanzamiento)/i,LOAD_LIFT=/(arranque|cargada|tiempo de|segundo tiempo|env[ií]on|push press|thruster|peso muerto|hip thrust|swing)/i;
 function actInfo(x,ns){const m=x.match(/^(.*?)\s*x\s?((?:\d|RIR)[\s\S]*)$/i),nm=m?m[1].trim():ecKey(x),rp=m?m[2].trim():'';
- const timed=/["″'”]|seg|min\b/i.test(rp),load=!timed&&!!rp&&(LOAD_STRONG.test(x)||LOAD_LIFT.test(nm));
+ const timed=/^\d+\s*(["″'”°]|seg|min\b)/i.test(rp),load=LOAD_STRONG.test(x)||LOAD_LIFT.test(nm);
  const n=+ns||1,parts=(rp.match(/^\d+(?:-\d+)+/)||[''])[0].split('-').filter(Boolean),one=(rp.match(/^\d+/)||[''])[0];
  const reps=Array.from({length:Math.max(n,parts.length)},(_,k)=>parts.length?(parts[k]||parts[parts.length-1]):one);
- return{nm,rp,load,reps}}
+ return{nm,rp,load,reps,timed}}
 function openAct(n){
  const a=me(),d=a.dias[S.day],act=(d.ec.sec||[]).find(isAct),x=act.i[n],ns=(act.t.match(/\d+/)||[''])[0],inf=actInfo(x,ns);
  const k=rk(S.day,S.wk),saved=(S.reg[k]||{})['a'+n],ps=inf.reps.map(r=>({r,kt:'?'}));
  openSheet({title:`Activación ${n+1} · ${inf.nm}`,plan:(ns?ns+'× ':'')+inf.rp,ps,
-  sets:saved&&saved.sets&&saved.sets.length?saved.sets:inf.reps.map(r=>({r,kg:'',rir:''})),rq:{k:true,i:false},msg:saved?saved.msg||'':'',
+  sets:saved&&saved.sets&&saved.sets.length?saved.sets:inf.reps.map(r=>({r,kg:'',rir:''})),rq:{k:true,i:false},timed:inf.timed,msg:saved?saved.msg||'':'',
   onSave:(ss,msg,ok)=>{sendMsg('Activación '+(n+1)+' · '+inf.nm,msg,saved&&saved.msg);S.reg[k]=S.reg[k]||{};S.reg[k]['a'+n]={tick:ok?1:0,sets:ss,msg};save();render();toast(ok?'Activación cargada ✓':'Guardado, te faltan datos')}})}
 function tick(){const c=document.getElementById('clk');if(!c||!S.start)return;const s=Math.floor((Date.now()-S.start)/1000);c.textContent=`${s>=3600?Math.floor(s/3600)+':':''}${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
 setInterval(tick,1000);
