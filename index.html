@@ -204,6 +204,7 @@ textarea,input,select{font:inherit;font-size:16px;width:100%;border:2px solid va
 <body>
 <div id="root"><div class="login"><img src="logo.jpg" alt="PF ALBO Entrenamiento"><p>Cargando tu plan…</p></div></div>
 <div class="toast" id="toast" role="status"></div>
+<script src="parse.js"></script>
 <script>
 {
 /* ===== Datos: planificaciones de cada alumno (plan.js, sale de las planillas de Drive) ===== */
@@ -261,7 +262,7 @@ function viewLogin(){
   bt.disabled=false;bt.textContent='Entrar';
   if(!a){er.textContent='El código no coincide con el alumno elegido';return}
   S.wk=curWeek(a);S.day=0;S.relogin=0;
-  S.user=a.id;S.at=a;S.lastName=nm;S.code=c;S.tok=await tokOf(c);S.tab='ent';save();render()});
+  S.user=a.id;S.at=a;S.lastName=nm;S.code=c;S.tok=await tokOf(c);S.tab='ent';save();render();refreshPlan()});
  fetch('datos.json',{cache:'no-store'}).then(r=>r.json()).then(D=>{const sel=document.getElementById('ln');if(!sel)return;
   const ns=[...new Set(D.items.map(i=>i.n).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'es'));
   sel.innerHTML='<option value="">Elegí tu apellido y nombre</option>'+ns.map(n=>`<option${n===S.lastName?' selected':''}>${esc(n)}</option>`).join('')}).catch(()=>{const sel=document.getElementById('ln');if(sel)sel.innerHTML='<option value="">No se pudo cargar la lista</option>'});
@@ -556,12 +557,21 @@ function viewHist(){
 }
 
 let vidP=null;
-/* Cada vez que se abre la app vuelve a leer datos.json: si Alejandro actualizó el plan, se ve al instante */
+/* Cada vez que se abre la app pide el plan vivo a la planilla de Alejandro (solo el de este alumno, con su token).
+   Si no se puede (sin conexión, script viejo), usa datos.json, que se actualiza solo cada tanto. */
 let refreshing=false;
+const canonJ=o=>Array.isArray(o)?'['+o.map(canonJ).join(',')+']':(o&&typeof o==='object')?'{'+Object.keys(o).sort().map(k=>JSON.stringify(k)+':'+canonJ(o[k])).join(',')+'}':JSON.stringify(o);
+async function livePlan(){if(!SHEET_URL||!window.PFParse||!S.tok||!S.at)return null;
+ const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),25000);
+ try{const r=await fetch(SHEET_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:'plan',a:S.at.n,tok:S.tok}),signal:ac.signal});
+  const d=await r.json();if(!d||!d.ok||d.id!==S.user)return null;const a=PFParse.planFromGrid(d);if(!(a.dias||[]).length)return null;a.micros=a.micros||[];return a}
+ catch(e){return null}finally{clearTimeout(tm)}}
 async function refreshPlan(){if(refreshing||!S.user||!S.code||!S.at||S.start||S.stage)return;refreshing=true;
- try{const a=await abrir(S.code,S.at.n);if(a&&a.id===S.user&&JSON.stringify(a)!==JSON.stringify(S.at)){const nuevo=a.meso!==S.at.meso;S.at=a;if(nuevo){S.wk=curWeek(a);S.day=0}save();render();toast(nuevo?'Tenés un mesociclo nuevo':'Tu plan se actualizó')}}catch(e){}finally{refreshing=false}}
+ try{let a=await livePlan();if(a)S.liveAt=Date.now();
+  else if(!(S.liveAt&&Date.now()-S.liveAt<30*60*1000))a=await abrir(S.code,S.at.n);
+  if(a&&a.id===S.user&&canonJ(a)!==canonJ(S.at)){const nuevo=a.meso!==S.at.meso;S.at=a;if(nuevo){S.wk=curWeek(a);S.day=0}save();render();toast(nuevo?'Tenés un mesociclo nuevo':'Tu plan se actualizó')}else if(a)save()}catch(e){}finally{refreshing=false}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshPlan()});
-setInterval(()=>{if(document.visibilityState==='visible')refreshPlan()},5*60*1000);
+setInterval(()=>{if(document.visibilityState==='visible')refreshPlan()},2*60*1000);
 function render(){if(!vidP)vidP=loadVid().then(()=>{if(S.at)render()});
  if(!S.user)return viewLogin();
  const a=me();if(!a||a.id!==S.user||!S.tok){S.user=null;S.at=null;save();return viewLogin()}
