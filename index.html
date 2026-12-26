@@ -148,6 +148,7 @@ details.ec h4{margin:12px 0 4px;font-size:15px}details.ec ol{margin:0;padding-le
 .chips button[aria-pressed=true]{border-color:var(--bad);background:var(--bad);color:#fff}
 textarea,input,select{font:inherit;font-size:16px;width:100%;border:2px solid var(--line);border-radius:12px;padding:11px;background:var(--card);color:var(--ink)}
 .err{color:var(--bad);min-height:22px;font-size:14px;margin:6px 0 0}
+.login .rem{display:flex;align-items:center;gap:10px;font-size:15px;margin:12px 0 0;color:#222}.login .rem input{width:22px;height:22px;accent-color:var(--brand,#3f7a3a)}
 .note{font-size:13px;color:var(--mute);text-align:center;margin:8px 0 0}
 .sheet{position:fixed;inset:0;background:rgba(5,8,5,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet .box{background:var(--card);width:100%;max-width:540px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(22px + env(safe-area-inset-bottom,0px))}
@@ -255,9 +256,11 @@ async function abrir(code,nm){const r=await fetch('datos.json',{cache:'no-store'
  for(const it of D.items){const base=await baseOf(it.k===2?tk:code);const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(it.s),iterations:D.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
   try{const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(it.iv)},key,b64(it.ct));const a=JSON.parse(new TextDecoder().decode(pt));a.micros=a.micros||[];a.dias=a.dias||[];return a}catch(e){}}
  return null}
+let autoTried=0;
 function viewLogin(){
  root.innerHTML=`<div class="login"><img src="logo.jpg" alt="PF ALBO Entrenamiento"><h1>Tu entrenamiento, semana a semana</h1><p>Plan del día, cargas de cada serie y registro para tu entrenador.</p>
- <form id="lf"><label for="ln">Apellido y nombre</label><select id="ln"><option value="">Cargando alumnos…</option></select><label for="lc">Tu código de acceso</label><input id="lc" class="pin" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="••••••">
+ <form id="lf"><label for="ln">Apellido y nombre</label><select id="ln"><option value="">Cargando alumnos…</option></select><label for="lc">Tu código de acceso</label><input id="lc" class="pin" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="••••••" value="${esc(S.rem&&S.rem.c||'')}">
+ <label class="rem"><input type="checkbox" id="lr"${S.rem||!S.lastName?' checked':''}> Recordar mi nombre y código en este teléfono</label>
  <p class="err" id="le">${S.relogin?'Actualizamos la app: entrá una vez más con tu código para ver tu plan nuevo.':''}</p><button class="btn" type="submit" id="lb">Entrar</button><p class="note">El código te lo pasa Alejandro por WhatsApp. Para tenerla como app: Compartir → Agregar a inicio.</p></form></div>`;
  document.getElementById('lf').addEventListener('submit',async e=>{e.preventDefault();const er=document.getElementById('le'),bt=document.getElementById('lb');
   const nm=document.getElementById('ln').value;if(!nm){er.textContent='Elegí tu apellido y nombre';return}
@@ -267,17 +270,18 @@ function viewLogin(){
   bt.disabled=false;bt.textContent='Entrar';
   if(!a){er.textContent='El código no coincide con el alumno elegido';return}
   S.wk=curWeek(a);S.day=0;S.relogin=0;
-  S.user=a.id;S.at=a;S.lastName=nm;S.code=c;S.tok=await tokOf(c);S.tab='ent';save();render();refreshPlan()});
+  S.user=a.id;S.at=a;S.lastName=nm;S.code=c;S.tok=await tokOf(c);S.tab='ent';S.out=0;S.rem=document.getElementById('lr').checked?{n:nm,c}:null;save();render();refreshPlan()});
  fetch('datos.json',{cache:'no-store'}).then(r=>r.json()).then(D=>{const sel=document.getElementById('ln');if(!sel)return;
   const ns=[...new Set(D.items.map(i=>i.n).filter(Boolean))].sort((x,y)=>x.localeCompare(y,'es'));
-  sel.innerHTML='<option value="">Elegí tu apellido y nombre</option>'+ns.map(n=>`<option${n===S.lastName?' selected':''}>${esc(n)}</option>`).join('')}).catch(()=>{const sel=document.getElementById('ln');if(sel)sel.innerHTML='<option value="">No se pudo cargar la lista</option>'});
+  const pre=S.rem&&S.rem.n||S.lastName;sel.innerHTML='<option value="">Elegí tu apellido y nombre</option>'+ns.map(n=>`<option${n===pre?' selected':''}>${esc(n)}</option>`).join('');
+  if(S.rem&&!S.out&&sel.value===S.rem.n&&!autoTried){autoTried=1;document.getElementById('lf').requestSubmit()}}).catch(()=>{const sel=document.getElementById('ln');if(sel)sel.innerHTML='<option value="">No se pudo cargar la lista</option>'});
 }
 
 /* ===== Estructura ===== */
 function shell(inner,hello){
  root.innerHTML=`<div class="app"><header><div class="top"><img src="marca.jpg" alt="PF ALBO Entrenamiento"><button class="out" id="out">Salir</button></div><div class="hello">${lines}${hello}</div></header><main>${inner}</main></div>
  <nav><div>${TABS.map(([k,l])=>`<button data-tab="${k}" aria-current="${S.tab===k}">${ICON[k]}${l}</button>`).join('')}</div></nav>`;
- document.getElementById('out').onclick=()=>{S.user=null;S.at=null;S.tok=null;S.code=null;save();render()};
+ document.getElementById('out').onclick=()=>{S.user=null;S.at=null;S.tok=null;S.code=null;S.out=1;save();render()};
  root.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.tab;save();render();scrollTo(0,0)});
 }
 const weekLbl=(a,i)=>'Semana '+(i+1);
