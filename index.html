@@ -130,6 +130,7 @@ nav button[aria-current=true]{color:var(--g2)}
 .open .nt{font-size:13px;color:var(--mute);font-style:italic}
 .reg{font-size:13.5px;font-weight:600;margin-top:3px;color:var(--warn)}.reg.ok{color:var(--g2)}
 .chk{width:30px;height:30px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;color:transparent}
+button.chk{appearance:none;-webkit-appearance:none;background:#fff;padding:0;font:inherit;font-weight:800;cursor:pointer;flex:none}
 .ex.done .chk{background:var(--g);border-color:var(--g);color:#fff}
 .ex.done .n{color:var(--mute)}
 details.ec summary{cursor:pointer;font:italic 900 21px Archivo,sans-serif;min-height:44px;display:flex;align-items:center}
@@ -238,7 +239,7 @@ const fmtN=v=>String(v||'').replace('.',',');
 const rx=s=>(s.kg?fmtN(s.kg)+' kg × ':'')+fmtN(s.r||'—')+(s.p?' ('+s.p+')':'');
 function rirTxt(ss){const r=ss.map(s=>s.rir).filter(Boolean);if(!r.length)return'';return'RIR '+([...new Set(r)].length===1?r[0]:r.join(' · '))}
 const hasRaw=s=>s.rt!=null||s.kt!=null||s.it!=null;
-const sx=s=>hasRaw(s)?[s.kt,s.rt,s.xt,s.it?'RIR '+s.it:''].filter(Boolean).join(' · '):rx(s)+(s.rir?' · RIR '+s.rir:'');
+const sx=s=>hasRaw(s)?[s.kt,s.rt&&s.p?s.rt+' ('+s.p+')':s.rt,s.xt,s.it&&s.it!==s.p?'RIR '+s.it:''].filter(Boolean).join(' · '):rx(s)+(s.rir?' · RIR '+s.rir:'');
 function presc(w){const ss=(w&&w.s)||[];if(!ss.length)return w&&w.nota?w.nota:'Según indicación';
  if(!ss.some(hasRaw)){const same=ss.every(s=>rx(s)===rx(ss[0]));return(same?ss.length+' × '+rx(ss[0]):ss.map(rx).join(' · '))+(rirTxt(ss)?' · '+rirTxt(ss):'')}
  const same=ss.every(s=>sx(s)===sx(ss[0]));return same?ss.length+' × '+sx(ss[0]):ss.map(sx).join('  |  ')}
@@ -308,8 +309,9 @@ const reqOf=w=>{const ss=(w&&w.s)||[];return{k:ss.some(q=>(q.kg!==''&&q.kg!=null
 const blank=v=>v===''||v==null;
 /* Ejercicio por tiempo: la planilla trae "20 seg." en vez de repeticiones y sin kilos */
 const isTimed=w=>{const ss=(w&&w.s)||[];return!!ss.length&&ss.every(q=>blank(q.r)&&blank(q.kg)&&q.kt!=='?'&&/seg|min|["″']/i.test(q.rt||''))};
+const rqEx=w=>{const q=reqOf(w);return{k:q.k,i:q.i||!isTimed(w)}};
 const setDone=(s,rq)=>!blank(s.r)&&(!rq.k||!blank(s.kg))&&(!rq.i||!blank(s.rir));
-function exOk(i){const r=regOf(i);if(!r||!r.sets.length)return false;const a=me(),e=a.dias[S.day].ex[i],rq=reqOf((e&&e.w[S.wk])||{});return r.sets.every(x=>setDone(x,rq))}
+function exOk(i){const r=regOf(i);if(!r||!r.sets.length)return false;const a=me(),e=a.dias[S.day].ex[i],rq=rqEx((e&&e.w[S.wk])||{});return r.sets.every(x=>setDone(x,rq))}
 
 const isAct=s=>/^activ/i.test(s.t||'');
 function viewEnt(){
@@ -327,7 +329,7 @@ function viewEnt(){
   <p class="err" id="werr"></p><button class="btn" id="wgo">Guardar y empezar</button><button class="btn sec" id="wcan" style="margin-top:8px">Cancelar</button></div>`;
  }else if(S.start){
   top=`<div class="timer"><p>Sesión en curso · empezaste ${new Date(S.start).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</p><div class="t" id="clk">00:00</div><div class="bar"><i id="prog" style="width:${Math.round(nOk/Math.max(1,ex.length)*100)}%"></i></div>
-  <p class="err" id="ferr" style="color:#ffd0c8"></p><button class="btn" id="fin">${warned?'Finalizar igual':'Finalizar sesión'}</button></div>`;
+  <p class="err" id="ferr" style="color:#ffd0c8"></p><button class="btn" id="fin">Finalizar sesión</button></div>`;
  }else if(S.stage==='rpe'){
   const mins=Math.max(1,Math.round(S.lastDur/60000));
   top=`<div class="card"><h2 style="font-size:26px">¡Terminaste! ${mins} min</h2><p class="mute" style="margin:4px 0 0">¿Qué tan dura fue la sesión? (RPE 1 a 10)</p>
@@ -336,8 +338,7 @@ function viewEnt(){
  }else{
   const L=S.log.find(l=>l.u===S.user&&l.wk===wk&&l.day===S.day);
   top=L?`<div class="card"><div class="row"><div><h2 style="font-size:24px">Sesión registrada</h2><p class="mute" style="margin:2px 0 0">${fmtD(L.fecha)}${L.ini?' · '+L.ini+' a '+L.fin:''} · ${L.min} min · RPE ${L.rpe} · Carga ${L.min*L.rpe} UA</p></div></div>
-   <div class="two" style="margin-top:12px"><a class="btn" href="https://wa.me/?text=${encodeURIComponent(msgOf(L))}" target="_blank" rel="noopener">Enviar por WhatsApp</a><button class="btn dark" id="cp">Copiar resumen</button></div>
-   <p class="note">Ya le llegó a Alejandro en su planilla. Si querés, también podés mandarle el resumen por WhatsApp.</p><button class="btn sec" id="go" style="margin-top:10px">Repetir este día</button></div>`
+   <p class="note" style="text-align:left">✓ Ya le llegó a Alejandro en su planilla.</p><button class="btn sec" id="go" style="margin-top:10px">Repetir este día</button></div>`
   :`<button class="btn" id="go">Empezar ${esc(d.d)}</button><p class="note" style="margin-bottom:12px">Primero un wellness corto y arranca el cronómetro.</p>`;
  }
  const ec=d.ec;
@@ -345,17 +346,17 @@ function viewEnt(){
  const act=ec?(ec.sec||[]).find(isAct):null,ns=act?(act.t.match(/\d+/)||[''])[0]:'',ar=S.reg[rk(S.day,wk)]||{};
  const actH=act?`<div class="bh">${esc(act.t)}</div>`+act.i.map((x,n)=>{const inf=actInfo(x,ns),r=ar['a'+n],ok=!!(r&&r.tick),part=!ok&&r&&r.sets&&r.sets.length;
   const st=inf.load?(ok?`<div class="reg ok">✓ ${r.sets.map(q=>(q.kg?fmtN(q.kg)+'×':'')+q.r+(inf.timed?'″':'')).join(' · ')}${r.msg?' · con mensaje':''}</div>`:part?'<div class="reg">Faltan datos en alguna serie</div>':'<div class="reg">Tocá para cargar tus series</div>'):`<div class="reg${ok?' ok':' nc'}">${ok?'✓ Hecho':'Sin carga · tocá para tildar'}</div>`;
-  return`<div class="ex act${ok?' done':''}"><div class="lc"><b class="lt">${n+1}</b>${vth(vidTxt(x),ecKey(x))}</div><button class="open" data-act="${n}" data-load="${inf.load?1:''}" aria-pressed="${ok}"><div class="n">${esc(inf.nm)}</div><div class="d">${esc((ns?ns+' × ':'')+inf.rp)}</div>${st}</button><span class="chk" aria-hidden="true">✓</span></div>`}).join(''):'';
+  return`<div class="ex act${ok?' done':''}"><div class="lc"><b class="lt">${n+1}</b>${vth(vidTxt(x),ecKey(x))}</div><button class="open" data-act="${n}" data-load="${inf.load?1:''}" aria-pressed="${ok}"><div class="n">${esc(inf.nm)}</div><div class="d">${esc((ns?ns+' × ':'')+inf.rp)}</div>${st}</button><button class="chk" data-tk="a${n}" aria-label="${ok?'Quitar tilde':'Tildar'}: ${esc(inf.nm)}">✓</button></div>`}).join(''):'';
  let lastB=null,lastL='';
  const exH=ex.map((e,i)=>{const w=e.w[wk]||{},r=regOf(i),ok=exOk(i);let h='';
   if(e.b!==lastB){lastB=e.b;lastL='';h+=`<div class="bh">Bloque ${esc(e.b||'')}</div>`}
   if(e.l)lastL=e.l;const L=e.l||lastL;
   const st=r&&r.sets.length?(ok?`<div class="reg ok">✓ ${r.sets.map(s=>(s.kg?fmtN(s.kg)+'×':'')+s.r+(isTimed(w)?'″':'')).join(' · ')}${r.msg?' · con mensaje':''}</div>`:'<div class="reg">Faltan datos en alguna serie</div>'):'<div class="reg">Tocá para cargar tus series</div>';
-  return h+`<div class="ex${ok?' done':''}"><div class="lc"><b class="lt${L?'':' p'}">${esc(e.b||'')}${esc(L||'+')}</b>${vth(vidOf(e),nice(e.n))}</div><button class="open" data-ex="${i}"><div class="n">${esc(nice(e.n))}</div><div class="d">${esc(presc(w))}</div>${e.nota?`<div class="nt">${esc(e.nota)}</div>`:''}${w.nota&&w.s?`<div class="nt">${esc(w.nota)}</div>`:''}${st}</button><span class="chk" aria-hidden="true">✓</span></div>`}).join('');
+  return h+`<div class="ex${ok?' done':''}"><div class="lc"><b class="lt${L?'':' p'}">${esc(e.b||'')}${esc(L||'+')}</b>${vth(vidOf(e),nice(e.n))}</div><button class="open" data-ex="${i}"><div class="n">${esc(nice(e.n))}</div><div class="d">${esc(presc(w))}</div>${e.nota?`<div class="nt">${esc(e.nota)}</div>`:''}${w.nota&&w.s?`<div class="nt">${esc(w.nota)}</div>`:''}${st}</button><button class="chk" data-tk="${i}" aria-label="${ok?'Quitar tilde':'Tildar'}: ${esc(nice(e.n))}">✓</button></div>`}).join('');
  const inner=`${weeksH(a,busy)}<div class="dcards" role="group" aria-label="Día">${a.dias.map((x,i)=>`<button class="t-${esc(tipo)}" data-day="${i}" aria-pressed="${S.day===i}"${busy?' disabled':''}><b>${esc(x.d)}</b><span>${weekLbl(a,wk)}</span><small>${esc(tipo)}</small>${doneDay(i,wk)?'<span class="ok">✓</span>':''}</button>`).join('')}</div>
  ${busy?'<p class="note" style="margin:-4px 0 10px">Terminá la sesión en curso para cambiar de semana o de día.</p>':''}${top}${ecH}
  <div class="card"><div class="row"><span class="tbadge t-${esc(tipo)}">${esc(tipo||'semana')}</span><span class="mute">${nOk}/${ex.length} cargados</span></div>
- <div class="hint">Los ejercicios de cada bloque van seguidos (A, B, C) y después descansás <b>${esc((d.pausa||'2\'30" - 3\'').replace(/\s*-\s*/,' a '))}</b>. Tocá cada uno y anotá kilos, repeticiones y RIR de cada serie.</div>${actH}${exH}</div>
+ <div class="hint">Los ejercicios de cada bloque van seguidos (A, B, C) y después descansás <b>${esc((d.pausa||'2\'30" - 3\'').replace(/\s*-\s*/,' a '))}</b>. Tocá cada uno y anotá kilos, repeticiones y RIR de cada serie. Los que no llevan datos se tildan tocando el círculo.</div>${actH}${exH}</div>
  <p class="note">${esc(nice(a.meso))} · plan armado por Alejandro Albo, Lic. en Alto Rendimiento Deportivo</p>`;
  shell(inner,hello);
  const $=id=>document.getElementById(id);
@@ -364,6 +365,11 @@ function viewEnt(){
  root.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{S.day=+b.dataset.day;save();render()});
  root.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>openEx(+b.dataset.ex));
  root.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{if(b.dataset.load)return openAct(+b.dataset.act);const k=rk(S.day,wk),n='a'+b.dataset.act;S.reg[k]=S.reg[k]||{};const on=!(S.reg[k][n]&&S.reg[k][n].tick);if(on)S.reg[k][n]={tick:1,sets:[]};else delete S.reg[k][n];save();render();toast(on?'Activación tildada ✓':'Tilde quitado')});
+ root.querySelectorAll('[data-tk]').forEach(b=>b.onclick=()=>{const t=b.dataset.tk,k=rk(S.day,wk);S.reg[k]=S.reg[k]||{};
+  if(t[0]==='a'){const n=+t.slice(1),inf=actInfo(act.i[n],ns);if(inf.load)return openAct(n);const on=!(S.reg[k][t]&&S.reg[k][t].tick);if(on)S.reg[k][t]={tick:1,sets:[]};else delete S.reg[k][t];save();render();return toast(on?'Tildado ✓':'Tilde quitado')}
+  const i=+t,e=ex[i],w=e.w[wk]||{},q=rqEx(w);if(q.k||q.i)return openEx(i);
+  if(exOk(i)){delete S.reg[k][i];save();render();return toast('Tilde quitado')}
+  const ps=w.s&&w.s.length?w.s:[{r:'1'}];S.reg[k][i]={sets:ps.map(x=>({kg:'',r:String(x.r||x.rt||'1').match(/^\d+/)?.[0]||'1',rir:''})),msg:(S.reg[k][i]||{}).msg||''};save();render();toast('Tildado ✓')});
  if($('go'))$('go').onclick=()=>{draft={sueno:0,cal:0,ene:0,dol:0,est:0,ani:0,zonas:[],com:''};S.stage='well';render()};
  root.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{draft[b.dataset.q]=+b.dataset.v;draft.com=$('wcom').value;render()});
  root.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{const z=b.dataset.z;draft.zonas=draft.zonas.includes(z)?draft.zonas.filter(x=>x!==z):[...draft.zonas,z];draft.com=$('wcom').value;render()});
@@ -372,7 +378,8 @@ function viewEnt(){
   S.start=Date.now();S.sid=S.user+'-'+S.start;S.wlog.unshift({u:S.user,fecha:TODAY,sid:S.sid,...draft});
   toReg({k:'well',id:S.sid,f:TODAY,h:hm(S.start),w:{sueno:Q[0][3][draft.sueno-1].replace('-',' a ')+' h',cal:draft.cal,ene:draft.ene,dol:draft.dol,est:draft.est,ani:draft.ani,zonas:draft.zonas.join(', '),com:draft.com}});
   S.stage=null;warned=false;save();render();toast('¡A entrenar!')};
- if($('fin'))$('fin').onclick=()=>{const f=ex.length-nOk;if(f&&!warned){warned=true;$('ferr').textContent=`Te faltan cargar ${f} ejercicio${f>1?'s':''}. Si no los hiciste, podés finalizar igual.`;$('fin').textContent='Finalizar igual';return}
+ if($('fin'))$('fin').onclick=()=>{let lb2=null,ll2='';const fx=ex.map((e,i)=>{if(e.b!==lb2){lb2=e.b;ll2=''}if(e.l)ll2=e.l;return exOk(i)?null:`${e.b||''}${e.l||ll2} ${nice(e.n).replace(/\.$/,'')}`.trim()}).filter(Boolean),fa=act?act.i.map((x,n)=>{const r=ar['a'+n];return r&&r.tick?null:'Activación '+(n+1)}).filter(Boolean):[],f=[...fa,...fx];
+  if(f.length){$('ferr').textContent=`Para finalizar te falta completar: ${f.join(', ')}. Cargá los kilos, repeticiones y RIR, o tocá el círculo en los que no llevan datos.`;return}
   S.lastDur=Date.now()-S.start;S.lastStart=S.start;S.lastEnd=Date.now();S.start=null;S.stage='rpe';rpe=0;save();render()};
  root.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rpe=+b.dataset.r;render()});
  if($('rgo'))$('rgo').onclick=()=>{if(!rpe){$('rerr').textContent='Elegí un valor';return}
@@ -444,7 +451,7 @@ function askTxt(ss){const r=ss.some(q=>q.rt==='?'),i=ss.some(q=>q.it==='?'),k=ss
  return`<div class="plan ask">Donde dice ? anotá ${t.length>1?t.slice(0,-1).join(', ')+' y '+t[t.length-1]:t[0]}. Están marcados en amarillo.</div>`}
 /* ===== Ventana del ejercicio (igual que Pucará): plan, tabla serie/reps/kg/RIR, amarillo lo que falta ===== */
 const trash='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4zm-3 6h12l-1 12H7zm4 2v8h1.6v-8zm3.4 0v8H15v-8z" fill="currentColor"/></svg>';
-function planLine(ss,fb){if(!ss.length)return fb||'';const j=f=>ss.map(f);const r=j(q=>q.rt==='?'?'?':(q.r||q.rt||'').toString()),x=j(q=>q.xt||''),k=j(q=>q.kt==='?'?'?':(q.kg||'')),i=j(q=>q.it==='?'?'?':(q.rir||''));
+function planLine(ss,fb){if(!ss.length)return fb||'';const j=f=>ss.map(f);const r=j(q=>q.rt==='?'?'?':(q.r||q.rt||'').toString()+(q.p?' ('+q.p+')':'')),x=j(q=>q.xt||''),k=j(q=>q.kt==='?'?'?':(q.kg||'')),i=j(q=>q.it==='?'?'?':(q.it&&q.it===q.p?'':(q.rir||'')));
  const u=x=>x.every(v=>v===x[0])?x[0]:x.join('-');let t=ss.length+'× '+u(r);if(k.some(Boolean))t+=' · '+u(k)+' kg';if(x.some(Boolean))t+=' · '+u(x);if(i.some(Boolean))t+=' · RIR '+u(i);return t}
 function openSheet(c){
  /* c: {title, plan, extra, video, ps (series planificadas), sets, rq {k,i}, msg, onSave(sets,msg)} */
@@ -456,9 +463,9 @@ function openSheet(c){
  const warn=()=>{const n=miss();return n?`Completá ${reqTxt()} en todas las series para marcar el ejercicio (falta${n>1?'n':''} ${n} dato${n>1?'s':''}).`:'✓ Completo. Tocá Guardar.'};
  const inp=(x,k,f,lbl,mode)=>{const q=ps[k]||{},ask=(f==='kg'&&q.kt==='?')||(f==='r'&&q.rt==='?')||(f==='rir'&&q.it==='?');const empty=blank(x[f]);
   return`<input inputmode="${mode}" data-k="${k}" data-f="${f}" value="${esc(x[f]??'')}" placeholder="${f==='kg'?'kg':f==='r'?(tm?'seg':'reps'):'RIR'}" class="${empty&&(need(f)||ask)?'ask':''}" aria-label="${lbl} serie ${k+1}">`};
- const draw=msg=>{m.innerHTML=`<div class="box"><div class="hd"><div><h2 style="font-size:22px">${esc(c.title)}</h2><div class="plan">Plan: ${esc(c.plan)}</div>${c.extra||''}</div><button class="x" data-a="close" aria-label="Cerrar">×</button></div>
- ${c.video||''}<div class="sets${tm&&!rq.k?' tm':''}"><span class="h">SERIE</span><span class="h">${tm?'SEG.':'REPS'}</span>${tm&&!rq.k?'':'<span class="h">PESO KG</span>'}<span class="h">RIR</span><span></span>
- ${sets.map((x,k)=>`<span class="sn">${k+1}</span>${inp(x,k,'r',tm?'Segundos':'Repeticiones','numeric')}${tm&&!rq.k?'':inp(x,k,'kg','Kilos','decimal')}${inp(x,k,'rir','RIR','numeric')}<button class="del" data-a="del" data-k="${k}" aria-label="Borrar serie ${k+1}">${trash}</button>`).join('')}</div>
+ const draw=msg=>{m.innerHTML=`<div class="box"><div class="hd"><div><h2 style="font-size:22px">${esc(c.title)}</h2><div class="plan">Planificación: ${esc(c.plan)}</div>${c.extra||''}</div><button class="x" data-a="close" aria-label="Cerrar">×</button></div>
+ ${c.video||''}<div class="sets${!rq.k?' tm':''}"><span class="h">SERIE</span><span class="h">${tm?'SEG.':'REPS'}</span>${!rq.k?'':'<span class="h">PESO KG</span>'}<span class="h">RIR</span><span></span>
+ ${sets.map((x,k)=>`<span class="sn">${k+1}</span>${inp(x,k,'r',tm?'Segundos':'Repeticiones','numeric')}${!rq.k?'':inp(x,k,'kg','Kilos','decimal')}${inp(x,k,'rir','RIR','numeric')}<button class="del" data-a="del" data-k="${k}" aria-label="Borrar serie ${k+1}">${trash}</button>`).join('')}</div>
  <p class="sw${miss()?'':' ok'}" id="sw">${warn()}</p>
  <div class="two" style="margin-top:12px"><button class="btn add" data-a="add">Agregar serie</button><button class="btn" data-a="save">Guardar</button></div>
  <div class="mbox"><label for="emsg">Mensaje al entrenador</label><textarea id="emsg" rows="3" placeholder="Escribí tu mensaje">${esc(msg)}</textarea></div></div>`};
@@ -478,7 +485,7 @@ const num0=v=>String(v??'').replace(',','.').match(/^\d+(\.\d+)?/)?.[0]||'';
 function openEx(i){
  const a=me(),d=a.dias[S.day],e=d.ex[i],w=e.w[S.wk]||{},saved=regOf(i),ps=w.s||[];
  const sets=saved&&saved.sets.length?saved.sets:(ps.length?ps.map(q=>({kg:q.kt==='?'?'':num0(q.kg),r:q.rt==='?'?'':(String(q.r||q.rt||'').match(/^\d+/)?.[0]||''),rir:q.it==='?'?'':(String(q.rir||'').match(/^\d+/)?.[0]||'')})):[{kg:'',r:'',rir:''}]);
- openSheet({title:`${e.b||''}${e.l||''} · ${nice(e.n)}`,plan:planLine(ps,presc(w)),extra:askTxt(ps)+(e.nota?`<div class="plan"><i>${esc(e.nota)}</i></div>`:''),ps,sets,rq:reqOf(w),timed:isTimed(w),msg:saved?saved.msg||'':'',
+ openSheet({title:`${e.b||''}${e.l||''} · ${nice(e.n)}`,plan:planLine(ps,presc(w)),extra:askTxt(ps)+(e.nota?`<div class="plan"><i>${esc(e.nota)}</i></div>`:''),ps,sets,rq:rqEx(w),timed:isTimed(w),msg:saved?saved.msg||'':'',
   onSave:(ss,msg,ok)=>{toSheet(e,w,ss);sendMsg(nice(e.n),msg,saved&&saved.msg);const k=rk(S.day,S.wk);S.reg[k]=S.reg[k]||{};S.reg[k][i]={sets:ss,msg};save();render();toast(ok?'Ejercicio cargado ✓':'Guardado, te faltan datos')}})}
 /* Activación: con carga se abre la misma ventana; sin carga se tilda */
 /* Lleva carga todo lo que use un elemento con peso; peso corporal, banda o cinta no */
@@ -492,7 +499,7 @@ function openAct(n){
  const a=me(),d=a.dias[S.day],act=(d.ec.sec||[]).find(isAct),x=act.i[n],ns=(act.t.match(/\d+/)||[''])[0],inf=actInfo(x,ns);
  const k=rk(S.day,S.wk),saved=(S.reg[k]||{})['a'+n],ps=inf.reps.map(r=>({r,kt:'?'}));
  openSheet({title:`Activación ${n+1} · ${inf.nm}`,plan:(ns?ns+'× ':'')+inf.rp,ps,
-  sets:saved&&saved.sets&&saved.sets.length?saved.sets:inf.reps.map(r=>({r,kg:'',rir:''})),rq:{k:true,i:false},timed:inf.timed,msg:saved?saved.msg||'':'',
+  sets:saved&&saved.sets&&saved.sets.length?saved.sets:inf.reps.map(r=>({r,kg:'',rir:''})),rq:{k:true,i:!inf.timed},timed:inf.timed,msg:saved?saved.msg||'':'',
   onSave:(ss,msg,ok)=>{sendMsg('Activación '+(n+1)+' · '+inf.nm,msg,saved&&saved.msg);S.reg[k]=S.reg[k]||{};S.reg[k]['a'+n]={tick:ok?1:0,sets:ss,msg};save();render();toast(ok?'Activación cargada ✓':'Guardado, te faltan datos')}})}
 function tick(){const c=document.getElementById('clk');if(!c||!S.start)return;const s=Math.floor((Date.now()-S.start)/1000);c.textContent=`${s>=3600?Math.floor(s/3600)+':':''}${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
 setInterval(tick,1000);
