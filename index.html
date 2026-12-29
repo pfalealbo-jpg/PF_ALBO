@@ -309,9 +309,11 @@ const reqOf=w=>{const ss=(w&&w.s)||[];return{k:ss.some(q=>(q.kg!==''&&q.kg!=null
 const blank=v=>v===''||v==null;
 /* Ejercicio por tiempo: la planilla trae "20 seg." en vez de repeticiones y sin kilos */
 const isTimed=w=>{const ss=(w&&w.s)||[];return!!ss.length&&ss.every(q=>blank(q.r)&&blank(q.kg)&&q.kt!=='?'&&/seg|min|["″']/i.test(q.rt||''))};
-const rqEx=w=>{const q=reqOf(w);return{k:q.k,i:q.i||!isTimed(w)}};
+/* Banda, peso corporal o cinta sin kilos planificados: no se piden kilos */
+const NOLOAD=/(banda|peso corporal|cinta|\bTRX\b)/i;
+const rqEx=(w,nm)=>{const q=reqOf(w),ss=(w&&w.s)||[],planK=ss.some(x=>(x.kg!==''&&x.kg!=null)||x.kt==='?');return{k:q.k&&!(nm&&NOLOAD.test(nm)&&!LOAD_STRONG.test(nm)&&!planK),i:q.i||!isTimed(w)}};
 const setDone=(s,rq)=>!blank(s.r)&&(!rq.k||!blank(s.kg))&&(!rq.i||!blank(s.rir));
-function exOk(i){const r=regOf(i);if(!r||!r.sets.length)return false;const a=me(),e=a.dias[S.day].ex[i],rq=rqEx((e&&e.w[S.wk])||{});return r.sets.every(x=>setDone(x,rq))}
+function exOk(i){const r=regOf(i);if(!r||!r.sets.length)return false;const a=me(),e=a.dias[S.day].ex[i],rq=rqEx((e&&e.w[S.wk])||{},e&&e.n);return r.sets.every(x=>setDone(x,rq))}
 
 const isAct=s=>/^activ/i.test(s.t||'');
 function viewEnt(){
@@ -346,7 +348,7 @@ function viewEnt(){
  const act=ec?(ec.sec||[]).find(isAct):null,ns=act?(act.t.match(/\d+/)||[''])[0]:'',ar=S.reg[rk(S.day,wk)]||{};
  const actH=act?`<div class="bh">${esc(act.t)}</div>`+act.i.map((x,n)=>{const inf=actInfo(x,ns),r=ar['a'+n],ok=!!(r&&r.tick),part=!ok&&r&&r.sets&&r.sets.length;
   const st=inf.load?(ok?`<div class="reg ok">✓ ${r.sets.map(q=>(q.kg?fmtN(q.kg)+'×':'')+q.r+(inf.timed?'″':'')).join(' · ')}${r.msg?' · con mensaje':''}</div>`:part?'<div class="reg">Faltan datos en alguna serie</div>':'<div class="reg">Tocá para cargar tus series</div>'):`<div class="reg${ok?' ok':' nc'}">${ok?'✓ Hecho':'Sin carga · tocá para tildar'}</div>`;
-  return`<div class="ex act${ok?' done':''}"><div class="lc"><b class="lt">${n+1}</b>${vth(vidTxt(x),ecKey(x))}</div><button class="open" data-act="${n}" data-load="${inf.load?1:''}" aria-pressed="${ok}"><div class="n">${esc(inf.nm)}</div><div class="d">${esc((ns?ns+' × ':'')+inf.rp)}</div>${st}</button><button class="chk" data-tk="a${n}" aria-label="${ok?'Quitar tilde':'Tildar'}: ${esc(inf.nm)}">✓</button></div>`}).join(''):'';
+  return`<div class="ex act${ok?' done':''}"><div class="lc"><b class="lt">${n+1}</b>${vth(vidTxt(x),ecKey(x))}</div><button class="open" data-act="${n}" data-load="${inf.load?1:''}" aria-pressed="${ok}"><div class="n">${esc(inf.nm)}</div><div class="d">${esc(inf.kgs?inf.reps.map((r,j)=>fmtN(inf.kgs[j])+' kg × '+r).join(' · '):(ns?ns+' × ':'')+inf.rp)}</div>${st}</button><button class="chk" data-tk="a${n}" aria-label="${ok?'Quitar tilde':'Tildar'}: ${esc(inf.nm)}">✓</button></div>`}).join(''):'';
  let lastB=null,lastL='';
  const exH=ex.map((e,i)=>{const w=e.w[wk]||{},r=regOf(i),ok=exOk(i);let h='';
   if(e.b!==lastB){lastB=e.b;lastL='';h+=`<div class="bh">Bloque ${esc(e.b||'')}</div>`}
@@ -367,7 +369,7 @@ function viewEnt(){
  root.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{if(b.dataset.load)return openAct(+b.dataset.act);const k=rk(S.day,wk),n='a'+b.dataset.act;S.reg[k]=S.reg[k]||{};const on=!(S.reg[k][n]&&S.reg[k][n].tick);if(on)S.reg[k][n]={tick:1,sets:[]};else delete S.reg[k][n];save();render();toast(on?'Activación tildada ✓':'Tilde quitado')});
  root.querySelectorAll('[data-tk]').forEach(b=>b.onclick=()=>{const t=b.dataset.tk,k=rk(S.day,wk);S.reg[k]=S.reg[k]||{};
   if(t[0]==='a'){const n=+t.slice(1),inf=actInfo(act.i[n],ns);if(inf.load)return openAct(n);const on=!(S.reg[k][t]&&S.reg[k][t].tick);if(on)S.reg[k][t]={tick:1,sets:[]};else delete S.reg[k][t];save();render();return toast(on?'Tildado ✓':'Tilde quitado')}
-  const i=+t,e=ex[i],w=e.w[wk]||{},q=rqEx(w);if(q.k||q.i)return openEx(i);
+  const i=+t,e=ex[i],w=e.w[wk]||{},q=rqEx(w,e.n);if(q.k||q.i)return openEx(i);
   if(exOk(i)){delete S.reg[k][i];save();render();return toast('Tilde quitado')}
   const ps=w.s&&w.s.length?w.s:[{r:'1'}];S.reg[k][i]={sets:ps.map(x=>({kg:'',r:String(x.r||x.rt||'1').match(/^\d+/)?.[0]||'1',rir:''})),msg:(S.reg[k][i]||{}).msg||''};save();render();toast('Tildado ✓')});
  if($('go'))$('go').onclick=()=>{draft={sueno:0,cal:0,ene:0,dol:0,est:0,ani:0,zonas:[],com:''};S.stage='well';render()};
@@ -485,21 +487,26 @@ const num0=v=>String(v??'').replace(',','.').match(/^\d+(\.\d+)?/)?.[0]||'';
 function openEx(i){
  const a=me(),d=a.dias[S.day],e=d.ex[i],w=e.w[S.wk]||{},saved=regOf(i),ps=w.s||[];
  const sets=saved&&saved.sets.length?saved.sets:(ps.length?ps.map(q=>({kg:q.kt==='?'?'':num0(q.kg),r:q.rt==='?'?'':(String(q.r||q.rt||'').match(/^\d+/)?.[0]||''),rir:q.it==='?'?'':(String(q.rir||'').match(/^\d+/)?.[0]||'')})):[{kg:'',r:'',rir:''}]);
- openSheet({title:`${e.b||''}${e.l||''} · ${nice(e.n)}`,plan:planLine(ps,presc(w)),extra:askTxt(ps)+(e.nota?`<div class="plan"><i>${esc(e.nota)}</i></div>`:''),ps,sets,rq:rqEx(w),timed:isTimed(w),msg:saved?saved.msg||'':'',
+ openSheet({title:`${e.b||''}${e.l||''} · ${nice(e.n)}`,plan:planLine(ps,presc(w)),extra:askTxt(ps)+(e.nota?`<div class="plan"><i>${esc(e.nota)}</i></div>`:''),ps,sets,rq:rqEx(w,e.n),timed:isTimed(w),msg:saved?saved.msg||'':'',
   onSave:(ss,msg,ok)=>{toSheet(e,w,ss);sendMsg(nice(e.n),msg,saved&&saved.msg);const k=rk(S.day,S.wk);S.reg[k]=S.reg[k]||{};S.reg[k][i]={sets:ss,msg};save();render();toast(ok?'Ejercicio cargado ✓':'Guardado, te faltan datos')}})}
 /* Activación: con carga se abre la misma ventana; sin carga se tilda */
 /* Lleva carga todo lo que use un elemento con peso; peso corporal, banda o cinta no */
 const LOAD_STRONG=/(\bkg\b|mancuern|barra|\bMB\b|pelota medicinal|pesa|trap ?bar|landmine|kettlebell|disco|polea|core ?bag|con carga|trineo|lastre|chaleco|sand ?bag|\bremo\b|granjero|lanzamiento)/i,LOAD_LIFT=/(arranque|cargada|tiempo de|segundo tiempo|env[ií]on|push press|thruster|peso muerto|hip thrust|swing)/i;
 function actInfo(x,ns){const m=x.match(/^(.*?)\s*x\s?((?:\d|RIR)[\s\S]*)$/i),nm=m?m[1].trim():ecKey(x),rp=m?m[2].trim():'';
- const timed=/^\d+\s*(["″'”°]|seg|min\b)/i.test(rp),load=LOAD_STRONG.test(x)||LOAD_LIFT.test(nm);
- const n=+ns||1,parts=(rp.match(/^\d+(?:-\d+)+/)||[''])[0].split('-').filter(Boolean),one=(rp.match(/^\d+/)||[''])[0];
+ const timed=/^\d+\s*(["″'”°]|seg|min\b)/i.test(rp),load=!/sin carga/i.test(x)&&(LOAD_STRONG.test(x)||LOAD_LIFT.test(nm));
+ const n=+ns||1;
+ /* "60/5-70/4-80/3": kilos/reps de cada serie, el guion separa las series */
+ const kr=rp.match(/^\d+(?:[.,]\d+)?\s*\/\s*\d+(?:\s*-\s*\d+(?:[.,]\d+)?\s*\/\s*\d+)*/);
+ if(kr){const pr=kr[0].split('-').map(t=>t.split('/').map(v=>v.trim()));return{nm,rp,load:true,reps:pr.map(q=>q[1]),kgs:pr.map(q=>q[0].replace(',','.')),timed:false}}
+ const parts=(rp.match(/^\d+(?:-\d+)+/)||[''])[0].split('-').filter(Boolean),one=(rp.match(/^\d+/)||[''])[0];
  const reps=Array.from({length:Math.max(n,parts.length)},(_,k)=>parts.length?(parts[k]||parts[parts.length-1]):one);
  return{nm,rp,load,reps,timed}}
 function openAct(n){
  const a=me(),d=a.dias[S.day],act=(d.ec.sec||[]).find(isAct),x=act.i[n],ns=(act.t.match(/\d+/)||[''])[0],inf=actInfo(x,ns);
- const k=rk(S.day,S.wk),saved=(S.reg[k]||{})['a'+n],ps=inf.reps.map(r=>({r,kt:'?'}));
- openSheet({title:`Activación ${n+1} · ${inf.nm}`,plan:(ns?ns+'× ':'')+inf.rp,ps,
-  sets:saved&&saved.sets&&saved.sets.length?saved.sets:inf.reps.map(r=>({r,kg:'',rir:''})),rq:{k:true,i:!inf.timed},timed:inf.timed,msg:saved?saved.msg||'':'',
+ const k=rk(S.day,S.wk),saved=(S.reg[k]||{})['a'+n],ps=inf.reps.map((r,j)=>inf.kgs?{r,kg:inf.kgs[j]}:{r,kt:'?'});
+ const plan=inf.kgs?`${inf.reps.length} series: `+inf.reps.map((r,j)=>`${fmtN(inf.kgs[j])} kg × ${r}`).join(' · '):(ns?ns+'× ':'')+inf.rp;
+ openSheet({title:`Activación ${n+1} · ${inf.nm}`,plan,ps,
+  sets:saved&&saved.sets&&saved.sets.length?saved.sets:inf.reps.map((r,j)=>({r,kg:inf.kgs?inf.kgs[j]:'',rir:''})),rq:{k:true,i:!inf.timed},timed:inf.timed,msg:saved?saved.msg||'':'',
   onSave:(ss,msg,ok)=>{sendMsg('Activación '+(n+1)+' · '+inf.nm,msg,saved&&saved.msg);S.reg[k]=S.reg[k]||{};S.reg[k]['a'+n]={tick:ok?1:0,sets:ss,msg};save();render();toast(ok?'Activación cargada ✓':'Guardado, te faltan datos')}})}
 function tick(){const c=document.getElementById('clk');if(!c||!S.start)return;const s=Math.floor((Date.now()-S.start)/1000);c.textContent=`${s>=3600?Math.floor(s/3600)+':':''}${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
 setInterval(tick,1000);
